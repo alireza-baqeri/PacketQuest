@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>پستچیِ شبکه | PacketQuest</title>
+  <title>PacketQuest | مسیر بسته</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/logo.jpg" />
   <link rel="stylesheet" href="css/vazir-font.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -12,6 +15,25 @@
     <div id="phaser-mount"></div>
 
     <div id="ui-layer">
+      <!-- 4-SECOND ENTRANCE SPLASH & LOADING SCREEN -->
+      <div class="overlay-screen entrance-screen" id="screen-entrance">
+        <img src="assets/entrance.jpg" alt="PacketQuest — مسیر بسته" class="entrance-bg" />
+        <div class="entrance-vignette"></div>
+        <div class="entrance-loader-panel">
+          <div class="entrance-loader-top">
+            <div class="entrance-status-wrap">
+              <img src="assets/logo.jpg" alt="PacketQuest" class="entrance-mini-logo" />
+              <span class="entrance-spinner" aria-hidden="true"></span>
+              <span id="entrance-status">در حال برقراری اتصال و مقداردهی بسته‌ها...</span>
+            </div>
+            <span id="entrance-pct" class="ltr">0%</span>
+          </div>
+          <div class="entrance-bar-track">
+            <div class="entrance-bar-fill" id="entrance-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Top Persistent HUD -->
       <div id="top-hud">
         <div class="hud-group" id="hud-left-info">
@@ -102,19 +124,16 @@
         <div class="title-minimal">
           <div class="brand-row">
             <div class="brand-badge">
-              <svg width="26" height="22" viewBox="0 0 28 22" fill="none">
-                <rect x="2" y="3" width="24" height="16" rx="3" fill="#fef3c7" stroke="#7c2d12" stroke-width="2"/>
-                <path d="M3 5 L14 13 L25 5" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
-              </svg>
+              <img src="assets/logo.jpg" alt="لوگوی PacketQuest" class="brand-logo-img" />
             </div>
             <div>
-              <h1 class="game-logo">پستچیِ شبکه</h1>
-              <div class="logo-sub">بازی جدیِ آموزش مفاهیم پایه شبکه</div>
+              <h1 class="game-logo">مسیر بسته</h1>
+              <div class="logo-sub"><span class="ltr" style="color: var(--primary-bright); font-weight: 900;">PacketQuest</span> • مأموریت پیکِ شبکه</div>
             </div>
           </div>
 
           <p class="title-desc">
-            نامه‌ای محرمانه را از میان شنودگرها، گمرک VPN، پل‌های شکننده و ترافیک سرور عبور بده و به مقصد برسان.
+            بستهٔ حیاتیِ بازیابی شبکه را از میان شنودگرها، DNS، تونل VPN، پل‌های شکننده، پینگ بالا و طوفان DDoS عبور بده و سرور را نجات بده.
           </p>
 
           <div class="face-picker-block">
@@ -146,7 +165,10 @@
       <!-- CODEX MODAL -->
       <div class="overlay-screen hidden" id="screen-codex">
         <div class="panel-card">
-          <h2 style="margin: 0 0 4px; color: var(--amber); font-size: 20px;">مفاهیم پایه شبکه در بازی</h2>
+          <div class="modal-head-brand">
+            <img src="assets/logo.jpg" alt="PacketQuest" class="modal-logo-img" />
+            <h2 style="margin: 0; color: var(--amber); font-size: 20px;">مفاهیم پایه شبکه در بازی</h2>
+          </div>
           <p class="subtitle" style="margin-bottom: 10px;">هر مفهوم مستقیماً قوانین حرکت و محیط را عوض می‌کند:</p>
           <div class="codex-grid">
             <div class="codex-item">
@@ -183,7 +205,10 @@
       <!-- TOPOLOGY MAP OVERLAY -->
       <div class="overlay-screen hidden" id="screen-map">
         <div class="panel-card" style="max-width: 790px;">
-          <h2 style="margin: 0 0 4px; color: var(--amber); font-size: 20px;">توپولوژی مسیر شبکه (۶ مرحله)</h2>
+          <div class="modal-head-brand">
+            <img src="assets/logo.jpg" alt="PacketQuest" class="modal-logo-img" />
+            <h2 style="margin: 0; color: var(--amber); font-size: 20px;">توپولوژی مسیر شبکه (۶ مرحله)</h2>
+          </div>
           <p class="subtitle" style="margin-bottom: 6px;">مسیر بسته‌ها از مبدأ تا سرور مرکزی — هر گره یک چالش واقعی شبکه است.</p>
           <div class="map-topology-wrap">
             <svg class="map-mesh-svg" id="map-mesh-svg" viewBox="0 0 724 274" preserveAspectRatio="none"></svg>
@@ -200,6 +225,7 @@
       <!-- PAUSE OVERLAY -->
       <div class="overlay-screen hidden" id="screen-pause">
         <div class="panel-card" style="max-width: 440px;">
+          <img src="assets/logo.jpg" alt="PacketQuest" class="pause-logo-img" />
           <h2 style="margin: 0 0 8px; color: var(--amber);">توقف موقت</h2>
           <p class="subtitle">مرسوله در صف بافر منتظر ادامه است.</p>
           <div class="btn-row">
@@ -251,31 +277,57 @@
         </div>
       </div>
 
-      <!-- FINAL VICTORY & JOKE REVEAL -->
+      <!-- 5-SECOND VICTORY VIDEO / CINEMATIC OVERLAY -->
+      <div class="overlay-screen victory-video-screen hidden" id="screen-victory-video">
+        <video id="victory-video-el" class="victory-media hidden" playsinline preload="none"></video>
+        <canvas id="victory-canvas" class="victory-media" width="960" height="540"></canvas>
+        <div class="victory-video-vignette"></div>
+        <div class="victory-video-hud">
+          <div class="victory-video-meta">
+            <div class="victory-status-pill">
+              <img src="assets/logo.jpg" alt="PacketQuest" class="victory-mini-logo" />
+              <span id="victory-video-status">در حال تحویل بستهٔ بازیابی به هستهٔ سرور...</span>
+            </div>
+            <div class="victory-right-tools">
+              <span id="victory-video-timer" class="ltr">0.0s / 5.0s</span>
+              <button class="victory-skip-btn" id="btn-skip-victory-video">تکمیل فوری ◀</button>
+            </div>
+          </div>
+          <div class="victory-bar-track">
+            <div class="victory-bar-fill" id="victory-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINAL OFFICIAL MISSION COMPLETION -->
       <div class="overlay-screen hidden" id="screen-final">
         <div class="panel-card">
-          <canvas id="cat-canvas" width="200" height="92" style="margin: 0 auto 2px; display: block;"></canvas>
-          <h2 style="margin: 0 0 4px; color: var(--emerald-bright); font-size: 23px;">مأموریت انجام شد! <span class="ltr">200 OK</span></h2>
-          <p class="subtitle" style="margin-bottom: 6px;">نامهٔ پُرمُهر اداره پست اینترنت سالم از تمام گره‌ها عبور کرد و تحویل سرور شد.</p>
+          <div class="final-emblem-wrap">
+            <img src="assets/logo.jpg" alt="PacketQuest Logo" class="final-logo-img" />
+            <span class="final-ok-pill ltr">200 OK • OFFICIAL DELIVERY</span>
+          </div>
+          <h2 style="margin: 0 0 4px; color: var(--emerald-bright); font-size: 22px;">مأموریت تکمیل شد! <span class="ltr">200 OK</span></h2>
+          <p class="subtitle" style="margin-bottom: 6px;">بستهٔ حیاتیِ بازیابی شبکه پس از عبور از تمام لایه‌های پرخطر اینترنت، به‌طور رسمی در سرور مرکزی ثبت شد.</p>
           <div class="reveal-box">
-            <div class="reveal-pin">محتوای رمز محرمانه فاش شد: <span class="ltr" style="color: var(--amber);">PIN: 4829</span></div>
-            <div class="reveal-joke">«توضیح تراکنش: خرید فوری ۲ کیلو غذای گربه (طعم ماهی)!»</div>
+            <div class="reveal-pin">محمولهٔ تحویل‌شده: کلید بازیابی هستهٔ شبکه (<span class="ltr" style="color: var(--amber);">ROOT-PATCH #443</span>)</div>
+            <div class="reveal-result">«تمام گره‌ها از قفل ۵۰۳ آزاد شدند؛ رمزنگاری، مسیریابی، تونل امن، انتقال مطمئن و پایداری سرور با موفقیت کامل تأیید شد.»</div>
           </div>
           <div class="passport-stamps-final" id="final-stamps"></div>
           <div class="score-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 8px;">
             <div class="score-box"><div class="score-label">امتیاز نهایی</div><div class="score-val ltr" id="final-score">0</div></div>
             <div class="score-box"><div class="score-label">ستاره کل</div><div class="score-val" id="final-stars">★ 0/18</div></div>
-            <div class="score-box"><div class="score-label">وضعیت سرور</div><div class="score-val ltr" style="color: var(--emerald-bright);">200 OK</div></div>
+            <div class="score-box"><div class="score-label">وضعیت شبکه</div><div class="score-val ltr" style="color: var(--emerald-bright);">200 OK</div></div>
           </div>
           <div class="learn-card" id="final-learn-card">
             <div class="learn-card-header">
-              <span>نتیجه‌گیری پایانی</span>
+              <span>گزارش نهایی سامانه</span>
               <button class="learn-skip-btn" id="btn-skip-final-learn">بستن</button>
             </div>
-            <div>در حملهٔ <b>DDoS</b> هزاران بستهٔ جعلی سرور را <b>۵۰۳</b> می‌کنند؛ با امنیت (HTTPS)، تونل هوشمند (VPN) و توزیع بار، بستهٔ واقعی سالم به <b>۲۰۰ OK</b> می‌رسد.</div>
+            <div>در شبکهٔ واقعی، یک بسته فقط زمانی سالم به <b>۲۰۰ OK</b> می‌رسد که امنیت (<b>HTTPS</b>)، آدرس‌یابی (<b>DNS/301</b>)، تونل‌سازی (<b>VPN</b>)، کنترل انتقال (<b>TCP/UDP</b>) و توزیع بار مقابل <b>DDoS</b> با هم کار کنند.</div>
           </div>
           <div class="btn-row">
             <button class="btn-primary" id="btn-final-replay">بازی دوباره از لِگ ۱</button>
+            <button class="btn-secondary" id="btn-replay-victory-video">بازپخش صحنهٔ پایانی</button>
             <button class="btn-secondary" id="btn-final-map">مشاهده نقشه</button>
           </div>
         </div>

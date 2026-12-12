@@ -89,7 +89,7 @@
   };
 
   const App = {
-    mode: 'TITLE',
+    mode: 'ENTRANCE',
     legIdx: 0,
     difficulty: Storage.data.difficulty,
     game: null,
@@ -1054,8 +1054,10 @@
       };
 
       if (this.legIdx === 5) {
-        App.mode = 'FINAL';
+        this.physics.pause();
         UI.renderFinal();
+        VictoryCutscene.start();
+        return;
       } else {
         App.mode = 'SUMMARY';
         UI.renderSummary();
@@ -1755,6 +1757,7 @@
     els: {
       shell: document.getElementById('game-shell'),
       uiLayer: document.getElementById('ui-layer'),
+      topHud: document.getElementById('top-hud'),
       bubblesLayer: document.getElementById('bubbles-layer'),
       introBanner: document.getElementById('intro-banner'),
       passport: document.getElementById('hud-passport'),
@@ -1782,12 +1785,14 @@
       btnProto: document.getElementById('btn-proto-toggle'),
       touchControls: document.getElementById('touch-controls'),
       screens: {
+        ENTRANCE: document.getElementById('screen-entrance'),
         TITLE: document.getElementById('screen-title'),
         CODEX: document.getElementById('screen-codex'),
         MAP: document.getElementById('screen-map'),
         PAUSE: document.getElementById('screen-pause'),
         LOSE: document.getElementById('screen-lose'),
         SUMMARY: document.getElementById('screen-summary'),
+        VICTORY_VIDEO: document.getElementById('screen-victory-video'),
         FINAL: document.getElementById('screen-final'),
         CROP: document.getElementById('screen-crop')
       }
@@ -1804,7 +1809,16 @@
 
     syncScreens() {
       for (const [key, el] of Object.entries(this.els.screens)) {
+        if (!el) continue;
+        if (key === 'ENTRANCE' && typeof EntranceController !== 'undefined' && EntranceController.fading) {
+          el.classList.remove('hidden');
+          continue;
+        }
         el.classList.toggle('hidden', App.mode !== key);
+      }
+
+      if (this.els.topHud) {
+        this.els.topHud.classList.toggle('hidden', App.mode === 'ENTRANCE' || App.mode === 'VICTORY_VIDEO');
       }
 
       const inPlay = App.mode === 'PLAY' || App.mode === 'PAUSE';
@@ -2026,7 +2040,6 @@
       document.getElementById('final-stars').textContent = `★ ${totalStars}/18`;
       document.getElementById('final-stamps').innerHTML = global.PacketLevels.map((l) => `<span class="stamp-chip">${l.stampLabel}</span>`).join('');
       document.getElementById('final-learn-card').classList.remove('hidden');
-      drawCatVictoryScene();
     },
 
     updateHud(scene) {
@@ -2124,31 +2137,405 @@
     }
   };
 
-  function drawCatVictoryScene() {
-    const c = document.getElementById('cat-canvas');
-    if (!c) return;
-    const x = c.getContext('2d');
-    x.clearRect(0, 0, c.width, c.height);
-    x.fillStyle = '#fef3c7';
-    x.strokeStyle = '#f97316';
-    x.lineWidth = 2;
-    x.beginPath(); x.roundRect(16, 38, 36, 24, 5); x.fill(); x.stroke();
-    x.beginPath(); x.moveTo(16, 38); x.lineTo(34, 24); x.lineTo(52, 38); x.stroke();
+  /* =====================================================================
+     4-SECOND ENTRANCE SPLASH CONTROLLER
+  ===================================================================== */
+  const EntranceController = {
+    DURATION_MS: 4000,
+    started: false,
+    fading: false,
+    rafId: null,
+    start() {
+      if (this.started) return;
+      this.started = true;
+      const screen = document.getElementById('screen-entrance');
+      const bar = document.getElementById('entrance-bar-fill');
+      const pctEl = document.getElementById('entrance-pct');
+      const statusEl = document.getElementById('entrance-status');
+      if (!screen) {
+        App.mode = 'TITLE';
+        UI.syncScreens();
+        return;
+      }
 
-    x.fillStyle = '#f97316';
-    x.beginPath(); x.ellipse(88, 60, 21, 17, 0, 0, Math.PI * 2); x.fill();
-    x.beginPath(); x.arc(88, 36, 14, 0, Math.PI * 2); x.fill();
-    x.beginPath(); x.moveTo(75, 28); x.lineTo(79, 13); x.lineTo(86, 24); x.moveTo(90, 24); x.lineTo(97, 13); x.lineTo(101, 28); x.fill();
-    x.strokeStyle = '#f97316'; x.lineWidth = 5; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(69, 62); x.quadraticCurveTo(50, 48, 58, 30); x.stroke();
-    x.fillStyle = '#151021'; x.fillRect(82, 33, 3, 3.5); x.fillRect(91, 33, 3, 3.5);
-    x.fillStyle = '#fda4af'; x.fillRect(87, 38, 3, 2.5);
+      const steps = [
+        { at: 0.00, text: 'در حال برقراری اتصال و مقداردهی بسته‌ها...' },
+        { at: 0.25, text: 'دریافت نشانی سرورها از DNS...' },
+        { at: 0.55, text: 'بررسی گواهی امنیتی پورت ۴۴۳ و تونل‌ها...' },
+        { at: 0.85, text: 'مسیر شبکه آماده است — ورود به مأموریت!' }
+      ];
+      const t0 = performance.now();
 
-    x.fillStyle = '#a855f7';
-    x.beginPath(); x.moveTo(126, 62); x.lineTo(166, 62); x.lineTo(159, 78); x.lineTo(133, 78); x.closePath(); x.fill();
-    x.fillStyle = '#fbbf24';
-    x.beginPath(); x.arc(146, 60, 13, Math.PI, 0); x.fill();
-  }
+      const tick = (now) => {
+        if (App.mode !== 'ENTRANCE') return;
+        const elapsed = now - t0;
+        const linear = clamp(elapsed / (this.DURATION_MS - 180), 0, 1);
+        // Subtle telemetry bursts so the progress bar feels alive
+        const eased = clamp(linear + Math.sin(linear * Math.PI * 5) * 0.015 * (1 - linear), 0, 1);
+        const pct = Math.round(eased * 100);
+        if (bar) bar.style.width = `${pct}%`;
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (statusEl) {
+          let label = steps[0].text;
+          for (const st of steps) {
+            if (eased >= st.at) label = st.text;
+          }
+          if (statusEl.textContent !== label) statusEl.textContent = label;
+        }
+
+        if (elapsed >= this.DURATION_MS) {
+          this.complete();
+          return;
+        }
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    },
+    complete() {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      const screen = document.getElementById('screen-entrance');
+      this.fading = true;
+      App.mode = 'TITLE';
+      UI.syncScreens();
+      if (screen) {
+        screen.classList.add('fading-out');
+        setTimeout(() => {
+          this.fading = false;
+          screen.classList.add('hidden');
+          screen.classList.remove('fading-out');
+        }, 430);
+      } else {
+        this.fading = false;
+      }
+    }
+  };
+
+  /* =====================================================================
+     5-SECOND COMPLETION VIDEO / FALLBACK PROCEDURAL CUTSCENE
+  ===================================================================== */
+  const VictoryCutscene = {
+    DURATION: 5.0,
+    VIDEO_CANDIDATES: ['assets/victory.mp4', 'assets/victory.webm'],
+    active: false,
+    usingVideo: false,
+    elapsed: 0,
+    lastTs: 0,
+    rafId: null,
+    logoImg: null,
+    logoReady: false,
+
+    ensureLogoLoaded() {
+      if (this.logoImg) return;
+      const img = new Image();
+      img.onload = () => { this.logoReady = true; };
+      img.src = 'assets/logo.jpg';
+      this.logoImg = img;
+    },
+
+    start() {
+      this.cleanupMedia();
+      this.ensureLogoLoaded();
+      this.active = true;
+      this.usingVideo = false;
+      this.elapsed = 0;
+      this.lastTs = performance.now();
+
+      App.mode = 'VICTORY_VIDEO';
+      UI.syncScreens();
+
+      const videoEl = document.getElementById('victory-video-el');
+      const canvasEl = document.getElementById('victory-canvas');
+      if (videoEl) {
+        videoEl.classList.add('hidden');
+        this.tryLoadVideo(videoEl, canvasEl, 0);
+      }
+      if (canvasEl) canvasEl.classList.remove('hidden');
+
+      const step = (now) => {
+        if (!this.active || App.mode !== 'VICTORY_VIDEO') return;
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
+        this.lastTs = now;
+        this.elapsed += dt;
+
+        const progress = clamp(this.elapsed / this.DURATION, 0, 1);
+        this.updateHud(progress);
+        if (!this.usingVideo && canvasEl) {
+          this.renderCanvas(canvasEl, this.elapsed, progress);
+        }
+
+        if (this.elapsed >= this.DURATION) {
+          this.finish();
+          return;
+        }
+        this.rafId = requestAnimationFrame(step);
+      };
+      this.rafId = requestAnimationFrame(step);
+    },
+
+    tryLoadVideo(videoEl, canvasEl, idx) {
+      if (!this.active || idx >= this.VIDEO_CANDIDATES.length) return;
+      const candidate = this.VIDEO_CANDIDATES[idx];
+      let settled = false;
+
+      const cleanupListeners = () => {
+        videoEl.removeEventListener('canplay', onReady);
+        videoEl.removeEventListener('error', onErr);
+        videoEl.removeEventListener('ended', onEnded);
+      };
+      const onReady = () => {
+        if (settled || !this.active) return;
+        settled = true;
+        cleanupListeners();
+        this.usingVideo = true;
+        this.elapsed = 0;
+        if (canvasEl) canvasEl.classList.add('hidden');
+        videoEl.classList.remove('hidden');
+        videoEl.currentTime = 0;
+        videoEl.muted = !!global.PacketAudio.muted;
+        videoEl.addEventListener('ended', onEnded, { once: true });
+        const playPromise = videoEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            videoEl.muted = true;
+            videoEl.play().catch(() => {
+              this.usingVideo = false;
+              videoEl.classList.add('hidden');
+              if (canvasEl) canvasEl.classList.remove('hidden');
+            });
+          });
+        }
+      };
+      const onErr = () => {
+        if (settled) return;
+        settled = true;
+        cleanupListeners();
+        this.tryLoadVideo(videoEl, canvasEl, idx + 1);
+      };
+      const onEnded = () => {
+        if (this.active && this.elapsed >= 1.2) this.finish();
+      };
+
+      videoEl.addEventListener('canplay', onReady);
+      videoEl.addEventListener('error', onErr);
+      videoEl.src = candidate;
+      videoEl.load();
+    },
+
+    updateHud(progress) {
+      const bar = document.getElementById('victory-bar-fill');
+      const timerEl = document.getElementById('victory-video-timer');
+      const statusEl = document.getElementById('victory-video-status');
+      if (bar) bar.style.width = `${Math.round(progress * 100)}%`;
+      if (timerEl) timerEl.textContent = `${Math.min(this.DURATION, this.elapsed).toFixed(1)}s / 5.0s`;
+      if (statusEl) {
+        let msg = 'در حال تحویل بستهٔ بازیابی به هستهٔ سرور...';
+        if (progress >= 0.72) msg = 'قفل ۵۰۳ شکست! سرور مرکزی با وضعیت ۲۰۰ OK پایدار شد.';
+        else if (progress >= 0.36) msg = 'تأیید شش لایهٔ شبکه (HTTPS • DNS • VPN • TCP/UDP • Ping • WAF)...';
+        if (statusEl.textContent !== msg) statusEl.textContent = msg;
+      }
+    },
+
+    renderCanvas(canvas, t, p) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+
+      // Deep high-energy fiber background
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0e081c');
+      bg.addColorStop(0.55, '#19102d');
+      bg.addColorStop(1, '#100a1e');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Streaming cyber tunnel grid & high-speed data dashes
+      ctx.save();
+      const cx = W * 0.5;
+      const cy = 236;
+      for (let i = 0; i < 18; i++) {
+        const z = ((i / 18) + t * 0.55) % 1;
+        const rx = 60 + z * 540;
+        const ry = 35 + z * 285;
+        ctx.strokeStyle = p > 0.65
+          ? `rgba(52, 211, 153, ${0.06 + (1 - z) * 0.14})`
+          : `rgba(168, 85, 247, ${0.06 + (1 - z) * 0.14})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Flying data streaks
+      for (let i = 0; i < 24; i++) {
+        const y = 32 + ((i * 23) % 440);
+        const speed = 420 + (i % 5) * 140;
+        const x = W - (((t * speed) + i * 137) % (W + 160)) + 80;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(251, 191, 36, 0.5)' : (p > 0.65 ? 'rgba(52, 211, 153, 0.45)' : 'rgba(249, 115, 22, 0.42)');
+        ctx.fillRect(x, y, 42 + (i % 4) * 18, 2.2);
+      }
+
+      // Central Server Core Tower
+      const unlocked = p >= 0.65;
+      const coreGlow = ctx.createRadialGradient(cx, cy, 12, cx, cy, unlocked ? 190 : 145);
+      coreGlow.addColorStop(0, unlocked ? 'rgba(16, 185, 129, 0.52)' : 'rgba(244, 63, 94, 0.36)');
+      coreGlow.addColorStop(0.55, unlocked ? 'rgba(251, 191, 36, 0.18)' : 'rgba(168, 85, 247, 0.18)');
+      coreGlow.addColorStop(1, 'transparent');
+      ctx.fillStyle = coreGlow;
+      ctx.fillRect(cx - 210, cy - 210, 420, 420);
+
+      // Server Core Chassis
+      ctx.fillStyle = '#1b142c';
+      ctx.strokeStyle = unlocked ? '#34d399' : '#f43f5e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(cx - 66, cy - 86, 132, 172, 22);
+      ctx.fill();
+      ctx.stroke();
+
+      // Server Rack Bars
+      for (let r = 0; r < 3; r++) {
+        const ry = cy - 64 + r * 48;
+        ctx.fillStyle = '#120d20';
+        ctx.beginPath();
+        ctx.roundRect(cx - 48, ry, 96, 30, 8);
+        ctx.fill();
+        ctx.fillStyle = unlocked ? '#34d399' : (r === 1 ? '#fbbf24' : '#f43f5e');
+        ctx.beginPath();
+        ctx.arc(cx - 32, ry + 15, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Stage 1 -> Stage 6 protocol seals orbiting and locking around the Server Core
+      const ringColors = ['#f97316', '#a855f7', '#fbbf24', '#f43f5e', '#818cf8', '#ec4899'];
+      const ringLabels = ['HTTPS 443', 'DNS 301', 'VPN', 'TCP/UDP', 'PING', 'WAF'];
+      for (let i = 0; i < 6; i++) {
+        const lockProgress = clamp((p - (0.14 + i * 0.075)) / 0.14, 0, 1);
+        const angle = (i / 6) * Math.PI * 2 - Math.PI * 0.5 + t * (unlocked ? 0.45 : 1.15);
+        const radius = 215 - lockProgress * 105;
+        const sx = cx + Math.cos(angle) * radius;
+        const sy = cy + Math.sin(angle) * (radius * 0.68);
+        ctx.save();
+        ctx.globalAlpha = 0.25 + lockProgress * 0.75;
+        ctx.fillStyle = '#19122c';
+        ctx.strokeStyle = unlocked ? '#34d399' : ringColors[i];
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(sx - 34, sy - 14, 68, 28, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#faf8ff';
+        ctx.font = '800 11px Vazirmatn, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ringLabels[i], sx, sy + 1);
+        ctx.restore();
+      }
+
+      // Rocket-speed Armored Packet surging in during 0.0 .. 0.42
+      if (p < 0.66) {
+        const fly = clamp(p / 0.42, 0, 1);
+        const easeFly = 1 - Math.pow(1 - fly, 3);
+        const px = 80 + (cx - 80) * easeFly;
+        const py = 400 + (cy - 400) * easeFly - Math.sin(fly * Math.PI) * 75;
+        // Trail
+        const grad = ctx.createLinearGradient(px - 110, py + 24, px, py);
+        grad.addColorStop(0, 'transparent');
+        grad.addColorStop(1, '#fbbf24');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px - 110 * easeFly, py + 28 * (1 - easeFly));
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        // Sealed Packet Envelope
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1 - Math.max(0, (p - 0.42) / 0.24) * 0.45, 1 - Math.max(0, (p - 0.42) / 0.24) * 0.45);
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-24, -16, 48, 32, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Expanding 200 OK Shockwave at p = 0.65
+      if (unlocked) {
+        const wave = clamp((p - 0.65) / 0.25, 0, 1);
+        ctx.strokeStyle = `rgba(52, 211, 153, ${1 - wave})`;
+        ctx.lineWidth = 6 * (1 - wave) + 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 45 + wave * 340, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crisp Logo Crest stamped into the restored Server Core!
+        if (this.logoReady && this.logoImg) {
+          const pop = clamp((p - 0.68) / 0.14, 0, 1);
+          const s = 86 * pop;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(cx - s * 0.5, cy - s * 0.5, s, s, 18);
+          ctx.clip();
+          ctx.drawImage(this.logoImg, cx - s * 0.5, cy - s * 0.5, s, s);
+          ctx.restore();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(cx - s * 0.5, cy - s * 0.5, s, s, 18);
+          ctx.stroke();
+        }
+      }
+
+      // Top Cinematic Headline Banner
+      ctx.fillStyle = unlocked ? '#34d399' : '#fbbf24';
+      ctx.font = '900 22px Vazirmatn, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        unlocked ? '۲۰۰ OK — هستهٔ شبکه بازیابی و ایمن شد!' : 'تحویل بستهٔ بازیابی در حال انجام است...',
+        cx,
+        54
+      );
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '700 13px Vazirmatn, sans-serif';
+      ctx.fillText('ROOT-PATCH #443 • HTTPS • DNS/301 • VPN • TCP/UDP • PING • WAF', cx, 82);
+      ctx.restore();
+    },
+
+    cleanupMedia() {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      const videoEl = document.getElementById('victory-video-el');
+      if (videoEl) {
+        try { videoEl.pause(); } catch (_) {}
+        videoEl.removeAttribute('src');
+        videoEl.load();
+        videoEl.classList.add('hidden');
+      }
+    },
+
+    finish() {
+      if (!this.active) return;
+      this.active = false;
+      this.cleanupMedia();
+      global.PacketAudio.playWin();
+      App.mode = 'FINAL';
+      UI.renderFinal();
+      UI.syncScreens();
+    }
+  };
+  global.PacketVictoryCutscene = VictoryCutscene;
 
   /* =====================================================================
      LIFECYCLE, DIRECT KEYBOARD LISTENERS & PHASER BOOT
@@ -2196,8 +2583,14 @@
         global.PacketAudio.setMuted(!global.PacketAudio.muted);
         Storage.data.muted = global.PacketAudio.muted;
         Storage.save();
+        const vid = document.getElementById('victory-video-el');
+        if (vid) vid.muted = !!global.PacketAudio.muted;
         UI.updateTopButtons();
       } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (e.code === 'Escape' && App.mode === 'VICTORY_VIDEO') {
+          VictoryCutscene.finish();
+          return;
+        }
         if (e.code === 'Escape' && App.mode === 'CROP') {
           App.mode = 'TITLE';
           UI.syncScreens();
@@ -2485,6 +2878,8 @@
   document.getElementById('btn-summary-map').addEventListener('click', () => { App.mode = 'MAP'; showMenuDiorama(); UI.syncScreens(); });
   document.getElementById('btn-skip-learn').addEventListener('click', () => document.getElementById('summary-learn-card').classList.add('hidden'));
   document.getElementById('btn-skip-final-learn').addEventListener('click', () => document.getElementById('final-learn-card').classList.add('hidden'));
+  document.getElementById('btn-skip-victory-video').addEventListener('click', () => VictoryCutscene.finish());
+  document.getElementById('btn-replay-victory-video').addEventListener('click', () => VictoryCutscene.start());
   document.getElementById('btn-final-replay').addEventListener('click', () => startLeg(0));
   document.getElementById('btn-final-map').addEventListener('click', () => { App.mode = 'MAP'; showMenuDiorama(); UI.syncScreens(); });
 
@@ -2510,6 +2905,8 @@
     UI.syncScreens();
   }
 
+  UI.syncScreens();
+  EntranceController.start();
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(bootPhaser);
   } else {
