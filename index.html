@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>پستچیِ شبکه | PacketQuest</title>
+  <link rel="stylesheet" href="css/vazir-font.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="phaser-mount"></div>
+
+    <div id="ui-layer">
+      <!-- Top Persistent HUD -->
+      <div id="top-hud">
+        <div class="hud-group" id="hud-left-info">
+          <div class="passport-hud hidden" id="hud-passport">
+            <div class="mini-envelope" id="hud-envelope" title="وضعیت امنیتی نامه"></div>
+            <div class="stamp-slots" id="hud-stamps">
+              <div class="stamp-dot" data-leg="0">۱</div>
+              <div class="stamp-dot" data-leg="1">۲</div>
+              <div class="stamp-dot" data-leg="2">۳</div>
+              <div class="stamp-dot" data-leg="3">۴</div>
+              <div class="stamp-dot" data-leg="4">۵</div>
+              <div class="stamp-dot" data-leg="5">۶</div>
+            </div>
+          </div>
+
+          <div class="hud-pill hidden" id="hud-leg-name">لِگ ۱</div>
+
+          <div class="hud-pill hidden" id="hud-bits">
+            <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2">
+              <polygon points="12 2 21 12 12 22 3 12"/>
+            </svg>
+            <span id="hud-bits-val" class="ltr">0/0</span>
+          </div>
+
+          <div class="hud-pill hidden" id="hud-leak">
+            <span>نشت:</span>
+            <div class="leak-bar-wrap"><div class="leak-bar-fill" id="hud-leak-fill"></div></div>
+            <span id="hud-leak-val" class="ltr">0%</span>
+          </div>
+
+          <div class="hud-pill hidden" id="hud-packets">
+            <span>پاکت:</span>
+            <span id="hud-packets-val" class="ltr">5/5</span>
+          </div>
+
+          <div class="hud-pill hidden" id="hud-net">
+            <span id="hud-speed-val">سرعت: ۱۰۰٪</span>
+            <span>|</span>
+            <span id="hud-ping-val" class="ltr">Ping: 24ms</span>
+          </div>
+
+          <div class="hud-pill hidden" id="hud-timer">
+            <span id="hud-timer-val" class="ltr">00:00</span>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button class="hud-btn" id="btn-difficulty" title="تغییر سختی">سختی: عادی</button>
+          <button class="hud-btn" id="btn-mute" title="قطع و وصل صدا (M)"></button>
+          <button class="hud-btn hidden" id="btn-restart" title="شروع مجدد (R)">↻ ریستارت</button>
+          <button class="hud-btn hidden" id="btn-pause" title="مکث (P / Esc)">⏸ مکث</button>
+        </div>
+      </div>
+
+      <div id="intro-banner"></div>
+      <div id="bubbles-layer"></div>
+
+      <!-- Contextual Ability Deck -->
+      <div id="context-action-bar">
+        <button class="action-toggle-btn dash ready hidden" id="btn-dash-action">
+          <span>⚡ جهش</span>
+          <span class="keycap ltr">Shift</span>
+        </button>
+        <button class="action-toggle-btn hidden" id="btn-vpn-toggle">
+          <span>VPN: خاموش</span>
+          <span class="keycap ltr">V</span>
+        </button>
+        <button class="action-toggle-btn tcp hidden" id="btn-proto-toggle">
+          <span>TCP مطمئن</span>
+          <span class="keycap ltr">T</span>
+        </button>
+      </div>
+
+      <!-- Mobile Touch Deck -->
+      <div id="touch-controls">
+        <div class="touch-dpad">
+          <button class="touch-btn" id="touch-right" aria-label="راست">▶</button>
+          <button class="touch-btn" id="touch-left" aria-label="چپ">◀</button>
+        </div>
+        <div class="touch-jump-wrap">
+          <button class="touch-btn dash-btn" id="touch-dash" aria-label="جهش">جهش</button>
+          <button class="touch-btn jump" id="touch-jump" aria-label="پرش">پرش ▲</button>
+        </div>
+      </div>
+
+      <!-- MINIMAL TITLE MENU (Right Minimal Card + Left Live Diorama) -->
+      <div class="overlay-screen" id="screen-title">
+        <div class="title-minimal">
+          <div class="brand-row">
+            <div class="brand-badge">
+              <svg width="26" height="22" viewBox="0 0 28 22" fill="none">
+                <rect x="2" y="3" width="24" height="16" rx="3" fill="#fef3c7" stroke="#7c2d12" stroke-width="2"/>
+                <path d="M3 5 L14 13 L25 5" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="game-logo">پستچیِ شبکه</h1>
+              <div class="logo-sub">بازی جدیِ آموزش مفاهیم پایه شبکه</div>
+            </div>
+          </div>
+
+          <p class="title-desc">
+            نامه‌ای محرمانه را از میان شنودگرها، گمرک VPN، پل‌های شکننده و ترافیک سرور عبور بده و به مقصد برسان.
+          </p>
+
+          <div class="face-picker-block">
+            <div class="face-picker-head">
+              <span>چهرهٔ مأمور</span>
+              <label class="face-upload-link" for="face-upload-input" title="انتخاب عکس دلخواه از سیستم">+ عکس دلخواه</label>
+              <input type="file" id="face-upload-input" accept="image/*" hidden />
+            </div>
+            <div class="face-picker-row" id="face-picker-row"></div>
+          </div>
+
+          <div class="menu-stack">
+            <button class="btn-primary" id="btn-start-game" style="width: 100%; font-size: 15px; padding: 13px;">
+              شروع مأموریت
+            </button>
+            <div class="menu-sub-actions">
+              <button class="btn-secondary" id="btn-open-map">نقشه مراحل</button>
+              <button class="btn-secondary" id="btn-open-codex">مفاهیم شبکه</button>
+            </div>
+          </div>
+
+          <div class="menu-footer-row">
+            <span id="title-best-badge">مأموریت آمادهٔ شروع</span>
+            <button class="minimal-link-btn" id="btn-toggle-touch">لمسی: خودکار</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CODEX MODAL -->
+      <div class="overlay-screen hidden" id="screen-codex">
+        <div class="panel-card">
+          <h2 style="margin: 0 0 4px; color: var(--amber); font-size: 20px;">مفاهیم پایه شبکه در بازی</h2>
+          <p class="subtitle" style="margin-bottom: 10px;">هر مفهوم مستقیماً قوانین حرکت و محیط را عوض می‌کند:</p>
+          <div class="codex-grid">
+            <div class="codex-item">
+              <h4>۱. مقایسهٔ HTTP (۸۰) و HTTPS (۴۴۳)</h4>
+              در <span class="ltr">HTTP (80)</span> نامه باز است و خوانده می‌شود؛ با رسیدن به برج <span class="ltr">HTTPS (443)</span> رمزنگاری می‌شود و شنودگر بی‌اثر می‌ماند.
+            </div>
+            <div class="codex-item">
+              <h4>۲. آدرس‌یابی DNS و ریدایرکت ۳۰۱</h4>
+              <span class="ltr">DNS</span> نام سایت را به <span class="ltr">IP</span> تبدیل می‌کند تا مسیر وصل شود؛ <span class="ltr">301</span> هم نشانی جابه‌جاشده را خودکار به مقصد جدید می‌برد.
+            </div>
+            <div class="codex-item">
+              <h4>۳. تونل VPN و محدودیت ۴۰۳</h4>
+              با زدن <span class="ltr">V</span> تونل <span class="ltr">VPN</span> هویت جغرافیایی را تغییر می‌دهد تا درِ <span class="ltr">403</span> باز شود، اما سرعتت ۸۰٪ می‌شود!
+            </div>
+            <div class="codex-item">
+              <h4>۴. TCP (مطمئن) در برابر UDP (سریع)</h4>
+              <span class="ltr">TCP</span> کندتر است ولی در ایستگاه سبز بسته‌های افتاده را بازیابی می‌کند؛ <span class="ltr">UDP</span> بسیار سریع است اما بستهٔ افتاده برنمی‌گردد.
+            </div>
+            <div class="codex-item">
+              <h4>۵. سرعت اینترنت در برابر پینگ</h4>
+              لولهٔ تنگ حرکتت را کند می‌کند؛ پینگ بالا تصویر دشمن مسلح و پاسخ پل را حدود نیم ثانیه (<span class="ltr">480ms</span>) عقب می‌اندازد.
+            </div>
+            <div class="codex-item">
+              <h4>۶. مهار طوفان DDoS و ۵۰۳</h4>
+              در دژ پایانی هر ۳ سپر پالایش، کنترل دسترسی و پخش بار را روشن کن تا طوفان خاموش و سرور <span class="ltr">200 OK</span> شود.
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-codex-back">بازگشت</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOPOLOGY MAP OVERLAY -->
+      <div class="overlay-screen hidden" id="screen-map">
+        <div class="panel-card" style="max-width: 790px;">
+          <h2 style="margin: 0 0 4px; color: var(--amber); font-size: 20px;">توپولوژی مسیر شبکه (۶ مرحله)</h2>
+          <p class="subtitle" style="margin-bottom: 6px;">مسیر بسته‌ها از مبدأ تا سرور مرکزی — هر گره یک چالش واقعی شبکه است.</p>
+          <div class="map-topology-wrap">
+            <svg class="map-mesh-svg" id="map-mesh-svg" viewBox="0 0 724 274" preserveAspectRatio="none"></svg>
+            <div class="map-track" id="map-grid"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-map-play-next">ادامه مسیر</button>
+            <button class="btn-secondary" id="btn-unlock-all">باز کردن همه (برای ارائه کلاسی)</button>
+            <button class="btn-secondary" id="btn-map-back">بازگشت</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+      <div class="overlay-screen hidden" id="screen-pause">
+        <div class="panel-card" style="max-width: 440px;">
+          <h2 style="margin: 0 0 8px; color: var(--amber);">توقف موقت</h2>
+          <p class="subtitle">مرسوله در صف بافر منتظر ادامه است.</p>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-resume">ادامه بازی</button>
+            <button class="btn-secondary" id="btn-pause-restart">شروع مجدد لِگ</button>
+            <button class="btn-secondary" id="btn-pause-map">نقشه مراحل</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOSE OVERLAY -->
+      <div class="overlay-screen hidden" id="screen-lose">
+        <div class="panel-card" style="max-width: 480px;">
+          <h2 id="lose-title" style="margin: 0 0 6px; color: var(--rose);">ارسال ناموفق بود!</h2>
+          <p id="lose-reason" class="subtitle"></p>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-lose-retry">تلاش مجدد (R)</button>
+            <button class="btn-secondary" id="btn-lose-map">بازگشت به نقشه</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUMMARY OVERLAY -->
+      <div class="overlay-screen hidden" id="screen-summary">
+        <div class="panel-card">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px;">
+            <h2 id="summary-title" style="margin: 0; color: var(--emerald-bright); font-size: 20px;">مرحله با موفقیت تمام شد!</h2>
+            <span class="stamp-seal ltr" id="sum-stamp">HTTPS ✓</span>
+          </div>
+          <div class="stars-big" id="summary-stars">★★★</div>
+          <div class="score-grid">
+            <div class="score-box"><div class="score-label">امتیاز کل</div><div class="score-val ltr" id="sum-score">0</div></div>
+            <div class="score-box"><div class="score-label">بیت طلایی</div><div class="score-val ltr" id="sum-bits">0/0</div></div>
+            <div class="score-box"><div class="score-label">بونوس زمان/حریم</div><div class="score-val ltr" id="sum-bonus">+0</div></div>
+            <div class="score-box"><div class="score-label">زمان عبور</div><div class="score-val ltr" id="sum-time">00:00</div></div>
+          </div>
+          <div class="learn-card" id="summary-learn-card">
+            <div class="learn-card-header">
+              <span>نتیجه‌گیری این مرحله</span>
+              <button class="learn-skip-btn" id="btn-skip-learn">بستن</button>
+            </div>
+            <div id="summary-learn-text"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-next-leg">مرحله بعدی ◀</button>
+            <button class="btn-secondary" id="btn-replay-leg">یک بار دیگر</button>
+            <button class="btn-secondary" id="btn-summary-map">نقشه</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINAL VICTORY & JOKE REVEAL -->
+      <div class="overlay-screen hidden" id="screen-final">
+        <div class="panel-card">
+          <canvas id="cat-canvas" width="200" height="92" style="margin: 0 auto 2px; display: block;"></canvas>
+          <h2 style="margin: 0 0 4px; color: var(--emerald-bright); font-size: 23px;">مأموریت انجام شد! <span class="ltr">200 OK</span></h2>
+          <p class="subtitle" style="margin-bottom: 6px;">نامهٔ پُرمُهر اداره پست اینترنت سالم از تمام گره‌ها عبور کرد و تحویل سرور شد.</p>
+          <div class="reveal-box">
+            <div class="reveal-pin">محتوای رمز محرمانه فاش شد: <span class="ltr" style="color: var(--amber);">PIN: 4829</span></div>
+            <div class="reveal-joke">«توضیح تراکنش: خرید فوری ۲ کیلو غذای گربه (طعم ماهی)!»</div>
+          </div>
+          <div class="passport-stamps-final" id="final-stamps"></div>
+          <div class="score-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 8px;">
+            <div class="score-box"><div class="score-label">امتیاز نهایی</div><div class="score-val ltr" id="final-score">0</div></div>
+            <div class="score-box"><div class="score-label">ستاره کل</div><div class="score-val" id="final-stars">★ 0/18</div></div>
+            <div class="score-box"><div class="score-label">وضعیت سرور</div><div class="score-val ltr" style="color: var(--emerald-bright);">200 OK</div></div>
+          </div>
+          <div class="learn-card" id="final-learn-card">
+            <div class="learn-card-header">
+              <span>نتیجه‌گیری پایانی</span>
+              <button class="learn-skip-btn" id="btn-skip-final-learn">بستن</button>
+            </div>
+            <div>در حملهٔ <b>DDoS</b> هزاران بستهٔ جعلی سرور را <b>۵۰۳</b> می‌کنند؛ با امنیت (HTTPS)، تونل هوشمند (VPN) و توزیع بار، بستهٔ واقعی سالم به <b>۲۰۰ OK</b> می‌رسد.</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-final-replay">بازی دوباره از لِگ ۱</button>
+            <button class="btn-secondary" id="btn-final-map">مشاهده نقشه</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMPLE CIRCULAR FACE CROPPER MODAL -->
+      <div class="overlay-screen hidden" id="screen-crop">
+        <div class="panel-card" style="max-width: 390px; padding: 18px 22px;">
+          <h3 style="margin: 0 0 4px; color: var(--amber); font-size: 16px;">برش تصویر سر برای کاراکتر</h3>
+          <p class="subtitle" style="margin-bottom: 10px; font-size: 11.5px;">عکس را با ماوس یا لمس بکش و زوم کن تا صورت داخل دایره بیفتد:</p>
+          <div class="crop-stage-wrap">
+            <canvas id="crop-canvas" width="210" height="210"></canvas>
+          </div>
+          <div class="crop-zoom-row">
+            <span>زوم:</span>
+            <input type="range" id="crop-zoom-range" min="1" max="3.5" step="0.02" value="1.25" />
+            <span id="crop-zoom-val" class="ltr" style="min-width: 40px; text-align: left;">1.25x</span>
+          </div>
+          <div class="btn-row" style="margin-top: 12px;">
+            <button class="btn-primary" id="btn-crop-confirm">تأیید و اعمال روی پیک</button>
+            <button class="btn-secondary" id="btn-crop-cancel">انصراف</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="libs/phaser.min.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/custom-faces.js"></script>
+  <script src="src/textures.js"></script>
+  <script src="src/levels.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>

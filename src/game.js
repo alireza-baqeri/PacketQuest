@@ -1,0 +1,2518 @@
+(function (global) {
+  'use strict';
+
+  const LOGICAL_W = 960;
+  const LOGICAL_H = 540;
+
+  const PALETTE = {
+    bgDeep: '#151021',
+    surface: '#211a33',
+    orange: '#f97316',
+    emerald: '#10b981',
+    amber: '#fbbf24',
+    rose: '#f43f5e',
+    violet: '#a855f7',
+    cream: '#fef3c7',
+    textLight: '#faf8ff',
+    textMuted: '#b4acc8'
+  };
+
+  const SVG_ICONS = {
+    lockOpen: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>',
+    lockClosed: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    soundOn: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></svg>',
+    soundOff: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
+    shield: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.4 9.5-8 10-4.6-.5-8-5-8-10V6l8-4z"/></svg>',
+    packet: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 8l9 6 9-6"/></svg>',
+    bolt: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    gauge: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
+    compass: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polygon points="16 8 10 10 8 16 14 14 16 8"/></svg>',
+    server: '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><circle cx="7" cy="6.5" r="1"/><circle cx="7" cy="17.5" r="1"/></svg>'
+  };
+
+  /* =====================================================================
+     STORAGE
+  ===================================================================== */
+  const STORAGE_KEY = 'packet_post_phaser_v4';
+  const Storage = {
+    data: {
+      muted: false,
+      difficulty: 'normal',
+      unlockedIdx: 0,
+      selectedFace: 'default',
+      customFaceUrl: '',
+      bestScores: [0, 0, 0, 0, 0, 0],
+      bestStars: [0, 0, 0, 0, 0, 0]
+    },
+    load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.muted === 'boolean') this.data.muted = parsed.muted;
+        if (parsed.difficulty === 'normal' || parsed.difficulty === 'hard') this.data.difficulty = parsed.difficulty;
+        if (typeof parsed.unlockedIdx === 'number') this.data.unlockedIdx = Math.max(0, Math.min(5, parsed.unlockedIdx));
+        if (typeof parsed.selectedFace === 'string' && parsed.selectedFace) this.data.selectedFace = parsed.selectedFace;
+        if (typeof parsed.customFaceUrl === 'string') this.data.customFaceUrl = parsed.customFaceUrl;
+        for (let i = 0; i < 6; i++) {
+          if (Array.isArray(parsed.bestScores)) this.data.bestScores[i] = Number(parsed.bestScores[i]) || 0;
+          if (Array.isArray(parsed.bestStars)) this.data.bestStars[i] = Number(parsed.bestStars[i]) || 0;
+        }
+      } catch (_) {}
+    },
+    save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch (_) {}
+    }
+  };
+  Storage.load();
+  global.PacketAudio.init(Storage.data.muted);
+
+  /* =====================================================================
+     DIRECT INPUT STATE (Works 100% with Arrows, WASD, Space, Shift, V, T)
+  ===================================================================== */
+  const InputState = {
+    keys: {},
+    justPressed: {},
+    justReleased: {},
+    isDown(code) { return !!this.keys[code]; },
+    wasPressed(code) { return !!this.justPressed[code]; },
+    wasReleased(code) { return !!this.justReleased[code]; },
+    endFrame() {
+      this.justPressed = {};
+      this.justReleased = {};
+    },
+    clearAll() {
+      this.keys = {};
+      this.justPressed = {};
+      this.justReleased = {};
+    }
+  };
+
+  const App = {
+    mode: 'TITLE',
+    legIdx: 0,
+    difficulty: Storage.data.difficulty,
+    game: null,
+    activePlayScene: null,
+    sessionScores: [0, 0, 0, 0, 0, 0],
+    sessionStars: [0, 0, 0, 0, 0, 0],
+    lastScore: null,
+    touch: { left: false, right: false, jump: false, dash: false, prevJump: false, prevDash: false },
+    touchMode: 'auto',
+    isTouchDevice: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+  };
+
+  function clamp(v, min, max) { return v < min ? min : v > max ? max : v; }
+
+  function toFaDigits(v) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    return String(v).replace(/\d/g, (d) => fa[d]);
+  }
+
+  function drawNetworkGoal(gfx, w, h, col, unlocked = true) {
+    gfx.clear();
+    // Server / Router Arch Chassis
+    gfx.fillStyle(0x181229, 0.92);
+    gfx.fillRoundedRect(-w * 0.5, -h * 0.5, w, h, 15);
+    gfx.lineStyle(2.8, col, 1);
+    gfx.strokeRoundedRect(-w * 0.5, -h * 0.5, w, h, 15);
+
+    // Top Router Status Bar & Activity LEDs
+    gfx.fillStyle(col, 0.22);
+    gfx.fillRoundedRect(-w * 0.5 + 6, -h * 0.5 + 6, w - 12, 13, 6);
+    for (let i = 0; i < 3; i++) {
+      const ledCol = unlocked ? (i === 2 ? 0xfbbf24 : 0x34d399) : 0xf43f5e;
+      gfx.fillStyle(ledCol, 1);
+      gfx.fillCircle(-w * 0.5 + 14 + i * 10, -h * 0.5 + 12.5, 2.5);
+    }
+
+    // Glowing Arched Server Doorway Inside
+    gfx.fillStyle(col, unlocked ? 0.30 : 0.16);
+    gfx.fillRoundedRect(-w * 0.5 + 12, -h * 0.5 + 24, w - 24, h - 28, { tl: 16, tr: 16, bl: 4, br: 4 });
+    gfx.lineStyle(1.8, col, 0.85);
+    gfx.strokeRoundedRect(-w * 0.5 + 12, -h * 0.5 + 24, w - 24, h - 28, { tl: 16, tr: 16, bl: 4, br: 4 });
+  }
+
+  /* =====================================================================
+     BLURRED DEPTH-OF-FIELD WARM ATMOSPHERIC BACKDROP (ZERO CYAN!)
+  ===================================================================== */
+  function getZoneTheme(zone, sealed) {
+    if (zone === 'http' && sealed) zone = 'https';
+    const map = {
+      http:  { a1: '#f97316', a2: '#fb7185', a1Hex: 0xf97316, a2Hex: 0xfb7185, bgTop: '#160d1f', bgBot: '#291528' },
+      https: { a1: '#10b981', a2: '#fbbf24', a1Hex: 0x10b981, a2Hex: 0xfbbf24, bgTop: '#0b1917', bgBot: '#132b24' },
+      dns:   { a1: '#a855f7', a2: '#fbbf24', a1Hex: 0xa855f7, a2Hex: 0xfbbf24, bgTop: '#150f26', bgBot: '#251840' },
+      vpn:   { a1: '#c084fc', a2: '#f59e0b', a1Hex: 0xc084fc, a2Hex: 0xf59e0b, bgTop: '#1a111d', bgBot: '#2d1c24' },
+      loss:  { a1: '#f43f5e', a2: '#fb923c', a1Hex: 0xf43f5e, a2Hex: 0xfb923c, bgTop: '#1a0e16', bgBot: '#2d1520' },
+      ping:  { a1: '#fbbf24', a2: '#c084fc', a1Hex: 0xfbbf24, a2Hex: 0xc084fc, bgTop: '#17121c', bgBot: '#29201c' },
+      ddos:  { a1: '#fb923c', a2: '#f43f5e', a1Hex: 0xfb923c, a2Hex: 0xf43f5e, bgTop: '#180d1e', bgBot: '#2c1324' }
+    };
+    return map[zone] || map.https;
+  }
+
+  function formatRtlText(text) {
+    const str = String(text || '');
+    if (!/[\u0600-\u06FF]/.test(str)) return str;
+    return str.split('\n').map((line) => (/[\u0600-\u06FF]/.test(line) ? `\u202B${line}\u202C` : line)).join('\n');
+  }
+
+  function drawRoundedBox(gfx, w, h, fillHex, fillAlpha, strokeHex, strokeAlpha, radius = 10, clear = true) {
+    if (clear) gfx.clear();
+    if (fillAlpha > 0) {
+      gfx.fillStyle(fillHex, fillAlpha);
+      gfx.fillRoundedRect(-w * 0.5, -h * 0.5, w, h, radius);
+    }
+    if (strokeAlpha > 0 && strokeHex !== null) {
+      gfx.lineStyle(2.4, strokeHex, strokeAlpha);
+      gfx.strokeRoundedRect(-w * 0.5, -h * 0.5, w, h, radius);
+    }
+  }
+
+  function addCrispText(scene, x, y, text, style = {}) {
+    return scene.add.text(x, y, formatRtlText(text), {
+      fontFamily: 'Vazirmatn, Tahoma, sans-serif',
+      resolution: 2.5,
+      padding: { x: 2, y: 2 },
+      ...style
+    });
+  }
+
+  function addRoundedBadgeText(scene, x, y, text, textColor, strokeHex, fontSize = '12px', depth = 6) {
+    const txt = addCrispText(scene, x, y, text, {
+      fontSize,
+      fontStyle: 'bold',
+      color: textColor,
+      align: 'center',
+      padding: { x: 8, y: 4 }
+    }).setOrigin(0.5).setDepth(depth + 1);
+    const w = Math.max(44, txt.width + 10);
+    const h = Math.max(24, txt.height + 4);
+    const bg = scene.add.graphics().setDepth(depth);
+    bg.fillStyle(0x161026, 0.94);
+    bg.fillRoundedRect(x - w * 0.5, y - h * 0.5, w, h, 9);
+    bg.lineStyle(1.6, strokeHex, 0.9);
+    bg.strokeRoundedRect(x - w * 0.5, y - h * 0.5, w, h, 9);
+    return { txt, bg };
+  }
+
+  function drawDashedSegment(gfx, x1, y1, x2, y2, dashLen = 6, gapLen = 4) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    for (let pos = 0; pos < dist; pos += dashLen + gapLen) {
+      const end = Math.min(dist, pos + dashLen);
+      gfx.lineBetween(x1 + ux * pos, y1 + uy * pos, x1 + ux * end, y1 + uy * end);
+    }
+  }
+
+  function drawDashedRect(gfx, x, y, w, h, dashLen = 6, gapLen = 4) {
+    drawDashedSegment(gfx, x, y, x + w, y, dashLen, gapLen);
+    drawDashedSegment(gfx, x + w, y, x + w, y + h, dashLen, gapLen);
+    drawDashedSegment(gfx, x + w, y + h, x, y + h, dashLen, gapLen);
+    drawDashedSegment(gfx, x, y + h, x, y, dashLen, gapLen);
+  }
+
+  function buildBlurredBackdrop(scene, theme, keySuffix) {
+    const texKey = `bg_blur_v5_${keySuffix}`;
+    const bw = LOGICAL_W * 2;
+    const bh = LOGICAL_H * 2;
+    if (!scene.textures.exists(texKey)) {
+      const tex = scene.textures.createCanvas(texKey, bw, bh);
+      const ctx = tex.getContext();
+
+      const grad = ctx.createLinearGradient(0, 0, 0, bh);
+      grad.addColorStop(0, theme.bgTop);
+      grad.addColorStop(1, theme.bgBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, bw, bh);
+
+      ctx.save();
+      if ('filter' in ctx) ctx.filter = 'blur(8px)';
+      // Soft ambient horizon glow orbs
+      const orb1 = ctx.createRadialGradient(480, 360, 20, 480, 360, 440);
+      orb1.addColorStop(0, theme.a1 + '34');
+      orb1.addColorStop(1, 'transparent');
+      ctx.fillStyle = orb1;
+      ctx.fillRect(0, 0, bw, bh);
+
+      const orb2 = ctx.createRadialGradient(1480, 480, 20, 1480, 480, 480);
+      orb2.addColorStop(0, theme.a2 + '2e');
+      orb2.addColorStop(1, 'transparent');
+      ctx.fillStyle = orb2;
+      ctx.fillRect(0, 0, bw, bh);
+
+      // Muted rounded city/server silhouettes in deep background
+      ctx.fillStyle = 'rgba(18, 12, 26, 0.55)';
+      for (let i = 0; i < 9; i++) {
+        const rx = i * 232 - 20;
+        const rh = 300 + ((i * 126) % 330);
+        ctx.beginPath();
+        ctx.roundRect(rx, bh - rh, 144, rh + 24, 24);
+        ctx.fill();
+      }
+      ctx.restore();
+      tex.refresh();
+    }
+
+    const bgImg = scene.add.image(LOGICAL_W, LOGICAL_H, texKey)
+      .setOrigin(0.5, 0.5)
+      .setScale(0.54)
+      .setDepth(-50)
+      .setScrollFactor(0);
+    const mist = scene.add.rectangle(LOGICAL_W, LOGICAL_H, LOGICAL_W * 1.1, LOGICAL_H * 1.1, 0x100b18, 0.16)
+      .setOrigin(0.5, 0.5)
+      .setDepth(-20)
+      .setScrollFactor(0);
+    return { bgImg, mist };
+  }
+
+  function refreshActiveCourierFace() {
+    if (!App.game) return;
+    const faceId = Storage.data.selectedFace || 'default';
+    const activeMenu = App.game.scene.isActive('MenuScene') ? App.game.scene.getScene('MenuScene') : null;
+    const activePlay = App.game.scene.isActive('PlayScene') ? App.game.scene.getScene('PlayScene') : null;
+    const targetScene = activeMenu || activePlay || App.game.scene.getScene('BootScene');
+    if (targetScene && targetScene.textures) {
+      global.PacketTextures.generateCourierTextures(targetScene, faceId, true);
+    }
+    if (activeMenu && activeMenu.courier) {
+      activeMenu.courier.setTexture(activeMenu.courier.texture.key);
+    }
+    if (activePlay && activePlay.player) {
+      activePlay.player.setTexture(activePlay.player.texture.key);
+    }
+  }
+
+  function preloadConfiguredFaces() {
+    const presets = global.PacketFacePresets || [];
+    const jobs = [];
+    for (const p of presets) {
+      const src = (p.id === 'custom' && Storage.data.customFaceUrl)
+        ? Storage.data.customFaceUrl
+        : (p.dataUrl || (window.location.protocol !== 'file:' ? p.customFile : '') || '');
+      if (src) {
+        jobs.push(global.PacketTextures.loadFaceImage(p.id, src));
+      }
+    }
+    if (jobs.length > 0) {
+      Promise.all(jobs).then(() => {
+        refreshActiveCourierFace();
+        if (typeof UI !== 'undefined' && UI.renderFacePicker) UI.renderFacePicker();
+      });
+    }
+  }
+
+  /* =====================================================================
+     BOOT SCENE
+  ===================================================================== */
+  class BootScene extends Phaser.Scene {
+    constructor() { super('BootScene'); }
+    create() {
+      preloadConfiguredFaces();
+      global.PacketTextures.generateAllTextures(this, Storage.data.selectedFace || 'default');
+      this.scene.start('MenuScene');
+      if (typeof UI !== 'undefined' && UI.renderFacePicker) UI.renderFacePicker();
+    }
+  }
+
+  /* =====================================================================
+     LIVE BLURRED MENU DIORAMA (Left Showcase + Minimal Right Menu)
+  ===================================================================== */
+  class MenuScene extends Phaser.Scene {
+    constructor() { super('MenuScene'); }
+    create() {
+      this.cameras.main.setZoom(2);
+      this.cameras.main.centerOn(LOGICAL_W * 0.5, LOGICAL_H * 0.5);
+
+      const theme = getZoneTheme('http', false);
+      buildBlurredBackdrop(this, theme, 'menu_warm');
+
+      // Rounded warm cyber bridge for courier showcase on left half
+      const g = this.add.graphics().setDepth(2);
+      g.fillStyle(0x211a33, 1);
+      g.fillRoundedRect(-12, 436, LOGICAL_W + 24, 120, 14);
+      g.fillStyle(0xf97316, 1);
+      g.fillRect(0, 436, LOGICAL_W, 4);
+
+      this.lightsStrip = [];
+      for (let x = 0; x < LOGICAL_W + 100; x += 100) {
+        const l = this.add.graphics().setDepth(3);
+        l.fillStyle(0xfbbf24, 0.35);
+        l.fillRoundedRect(0, 0, 32, 6, 3);
+        l.setPosition(x, 456);
+        this.lightsStrip.push(l);
+      }
+
+      // 3x Hi-Res Courier jogging smoothly on the open left half (x = 225)
+      this.courier = this.add.sprite(225, 438, 'courier_suit_walk0')
+        .setOrigin(0.5, 0.96)
+        .setScale(0.64)
+        .setDepth(6);
+      this.walkTimer = 0;
+      this.arabPreviewTimer = 0;
+
+      // Floating warm sparks
+      this.emitter = this.add.particles(0, 0, 'particle_glow', {
+        x: { min: 40, max: 460 },
+        y: { min: 140, max: 430 },
+        speedY: { min: -24, max: -8 },
+        scale: { start: 0.34, end: 0 },
+        alpha: { start: 0.5, end: 0 },
+        tint: [0xfbbf24, 0xf97316, 0xa855f7],
+        lifespan: 2400,
+        frequency: 260
+      }).setDepth(4);
+    }
+
+    update(_, deltaMs) {
+      const dt = Math.min(0.05, deltaMs / 1000);
+      global.PacketAudio.setZone('menu');
+      global.PacketAudio.tickMusic(dt);
+
+      for (const l of this.lightsStrip) {
+        l.x -= 140 * dt;
+        if (l.x < -40) l.x += LOGICAL_W + 100;
+      }
+
+      this.walkTimer += dt * 10;
+      this.arabPreviewTimer += dt;
+      const cycle = Math.floor(this.arabPreviewTimer / 4) % 3;
+      const variant = cycle === 0 ? 'suit' : cycle === 1 ? 'https' : 'arab';
+      const poses = ['walk0', 'walk1', 'walk2', 'walk3'];
+      const pose = poses[Math.floor(this.walkTimer) % 4];
+      this.courier.setTexture(`courier_${variant}_${pose}`);
+      this.courier.y = 438 - Math.abs(Math.sin(this.walkTimer * 0.5 * Math.PI)) * 2.5;
+      this.courier.setRotation(0.03 + Math.sin(this.walkTimer * 0.5) * 0.014);
+    }
+  }
+
+  /* =====================================================================
+     PLAY SCENE (6 NON-LINEAR STAGES + FIXED ELEVATORS + ARROW CONTROLS)
+  ===================================================================== */
+  class PlayScene extends Phaser.Scene {
+    constructor() { super('PlayScene'); }
+
+    init(data) {
+      this.legIdx = data && typeof data.legIdx === 'number' ? data.legIdx : 0;
+    }
+
+    create() {
+      App.activePlayScene = this;
+      InputState.endFrame();
+      const def = global.PacketLevels[this.legIdx];
+      this.def = def;
+      this.elapsed = 0;
+      this.sealed = false;
+      this.vpnOn = false;
+      this.freeVpnTimer = 0;
+      this.freeVpnTainted = false;
+      this.protoMode = 'tcp';
+      this.leak = 0;
+      this.respawnPos = { x: def.spawn.x, y: def.spawn.y };
+      this.invulnTimer = 0;
+      this.dashTimer = 0;
+      this.dashCooldown = 0;
+      this.portalCooldown = 0;
+      this.droppingThrough = 0;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      this.wasGrounded = false;
+      this.walkTimer = 0;
+      this.facing = 1;
+      this.currentMult = 1;
+      this.currentPing = 24;
+      this.trailHistory = [];
+      this.bubbles = [];
+      this.bubbleCooldowns = {};
+      this.activatedNodes = 0;
+      this.runwayShown = false;
+      this.introTimer = 5.2;
+
+      this.physics.world.setBounds(0, 0, def.width, def.height + 120);
+      this.cameras.main.setBounds(0, 0, def.width, def.height);
+      this.cameras.main.setZoom(2);
+      this.baseZoom = 2;
+
+      const theme = getZoneTheme(def.zone, false);
+      this.theme = theme;
+      buildBlurredBackdrop(this, theme, def.zone);
+
+      this.emitter = this.add.particles(0, 0, 'particle_glow', {
+        speed: { min: 45, max: 185 },
+        scale: { start: 0.62, end: 0 },
+        alpha: { start: 1, end: 0 },
+        lifespan: 450,
+        emitting: false
+      }).setDepth(30);
+
+      this.zoneGfx = this.add.graphics().setDepth(0);
+      this.drawZoneBackdrops();
+
+      this.solidGroup = this.physics.add.staticGroup();
+      this.onewayGroup = this.physics.add.staticGroup();
+      this.crumblePlatforms = [];
+      this.routerBridges = [];
+      this.latencyBridges = [];
+      this.buildPlatforms();
+
+      this.elevators = [];
+      this.buildElevators();
+
+      this.build404Pits();
+      this.buildSigns();
+
+      if (def.runwayStartX && def.runwaySummary) {
+        const floorY = this.legIdx === 3 ? 490 : 660;
+        const summaryY = floorY >= 640 ? floorY + 46 : floorY - 108;
+        addRoundedBadgeText(this, def.runwayStartX + 205, summaryY, def.runwaySummary, '#d1fae5', 0x10b981, '11.5px', 6);
+      }
+
+      this.gates = [];
+      this.buildGates();
+      this.routerSwitches = [];
+      this.buildRouterSwitches();
+      this.portals = [];
+      this.buildPortals();
+      this.checkpoints = [];
+      this.buildCheckpoints();
+      this.tcpStations = [];
+      this.buildTcpStations();
+      this.zappers = [];
+      this.buildZappers();
+      this.ddosNodes = [];
+      this.buildDdosNodes();
+      this.ddosSpawners = [];
+      this.buildDdosSpawners();
+      this.timedState = null;
+      this.buildTimedRun();
+      this.latencySwitches = [];
+      this.buildLatencySwitches();
+
+      this.dataBits = [];
+      for (const b of (def.dataBits || [])) {
+        const sp = this.add.sprite(b.x, b.y, 'databit').setScale(0.44).setDepth(8);
+        this.tweens.add({ targets: sp, y: b.y - 6, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.dataBits.push({ x: b.x, y: b.y, collected: false, sprite: sp });
+      }
+
+      this.sniffers = [];
+      this.snifferGfx = this.add.graphics().setDepth(3);
+      for (const s of (def.sniffers || [])) {
+        const sp = this.add.sprite(s.x, s.y, 'sniffer_0').setOrigin(0.5, 1).setScale(0.38).setDepth(9);
+        this.sniffers.push({ ...s, sprite: sp, animTimer: 0 });
+      }
+
+      this.lagDrones = [];
+      this.lagGfx = this.add.graphics().setDepth(8);
+      for (const d of (def.lagDrones || [])) {
+        const halfW = (d.w || 42) * 0.5;
+        const halfH = (d.h || 42) * 0.5;
+        const realSprite = this.add.sprite(d.x + halfW, d.y + halfH - 2, 'ping_enemy_dashed')
+          .setScale(0.38)
+          .setDepth(9);
+        const sp = this.add.sprite(d.x + halfW, d.y + halfH - 2, 'ping_enemy')
+          .setScale(0.38)
+          .setAlpha(0.92)
+          .setDepth(10);
+        this.lagDrones.push({
+          ...d,
+          realSprite,
+          sprite: sp,
+          history: [{ t: 0, x: d.x, y: d.y, dir: d.dir }]
+        });
+      }
+
+      this.buildGoal();
+
+      this.followers = [];
+      const fCount = def.followerCount || 0;
+      for (let i = 0; i < fCount; i++) {
+        const sp = this.add.sprite(def.spawn.x - (i + 1) * 24, def.spawn.y + 20, 'packet_tcp').setScale(0.38).setDepth(11);
+        this.followers.push({ idx: i, alive: true, x: sp.x, y: sp.y, sprite: sp });
+      }
+
+      // 3x Hi-Res Courier (144x192 @ 0.36 scale -> 51.8x69.1 visual, 26.6x42.5 steady hitbox)
+      this.player = this.physics.add.sprite(def.spawn.x, def.spawn.y, 'courier_suit_idle').setScale(0.36).setDepth(12);
+      this.player.body.setSize(74, 118);
+      this.player.body.setOffset(35, 65);
+      this.player.body.setMaxVelocity(700, 1150);
+      this.player.body.setCollideWorldBounds(true);
+
+      this.physics.add.collider(this.player, this.solidGroup);
+      this.physics.add.collider(
+        this.player,
+        this.onewayGroup,
+        null,
+        (plr, plat) => {
+          if (this.droppingThrough > 0) return false;
+          return plr.body.velocity.y >= 0 && plr.body.prev.y + plr.body.height <= plat.getTopLeft().y + 22;
+        }
+      );
+
+      // Rock-Solid Moving Elevator Colliders (Velocity-based one-way!)
+      for (const el of this.elevators) {
+        this.physics.add.collider(
+          this.player,
+          el.rect,
+          null,
+          (plr, elevRect) => {
+            if (this.droppingThrough > 0) return false;
+            const elevTop = elevRect.body.top;
+            const prevBot = plr.body.prev.y + plr.body.height;
+            return plr.body.velocity.y >= elevRect.body.velocity.y - 35 && prevBot <= elevTop + 24;
+          }
+        );
+      }
+
+      for (const item of this.crumblePlatforms) {
+        this.physics.add.collider(this.player, item.rect, () => {
+          if (item.state === 'idle' && this.player.body.touching.down) {
+            item.state = 'shaking';
+            item.timer = 0.72;
+          }
+        });
+      }
+
+      for (const br of this.routerBridges) {
+        this.physics.add.collider(this.player, br.rect);
+      }
+      for (const lb of this.latencyBridges) {
+        this.physics.add.collider(this.player, lb.rect);
+      }
+
+      this.cameras.main.startFollow(this.player, true, 0.14, 0.16);
+      this.cameras.main.setFollowOffset(-40, 20);
+
+      global.PacketAudio.setZone(def.zone);
+      UI.syncScreens();
+      UI.showIntro(def.introLine);
+      UI.updateHud(this);
+    }
+
+    drawZoneBackdrops() {
+      const g = this.zoneGfx;
+      g.clear();
+      if (this.def.slowZones) {
+        for (const z of this.def.slowZones) {
+          g.fillStyle(0xfbbf24, 0.08);
+          g.fillRoundedRect(z.x, 420, z.w, 240, 14);
+          g.lineStyle(2, 0xfbbf24, 0.4);
+          g.strokeRoundedRect(z.x, 420, z.w, 240, 14);
+        }
+      }
+      if (this.def.pingZones) {
+        for (const pz of this.def.pingZones) {
+          g.fillStyle(0xa855f7, 0.06);
+          g.fillRoundedRect(pz.x, 220, pz.w, 440, 14);
+          g.lineStyle(1.5, 0xa855f7, 0.28);
+          g.strokeRoundedRect(pz.x, 220, pz.w, 440, 14);
+        }
+      }
+      if (this.legIdx === 4) {
+        g.fillStyle(0x10b981, 0.09);
+        g.fillRoundedRect(2395, 442, 410, 68, 14);
+        g.lineStyle(2, 0x10b981, 0.58);
+        g.strokeRoundedRect(2395, 442, 410, 68, 14);
+      }
+    }
+
+    buildPlatforms() {
+      const a1 = this.theme.a1Hex;
+      for (const pl of this.def.platforms) {
+        if (pl.type === 'solid') {
+          const isFloating = pl.h <= 60;
+          const corners = isFloating ? { tl: 12, tr: 12, bl: 12, br: 12 } : { tl: 12, tr: 12, bl: 0, br: 0 };
+          const gfx = this.add.graphics().setDepth(2);
+          gfx.fillStyle(0x211a33, 1);
+          gfx.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, corners);
+          gfx.fillStyle(a1, 1);
+          gfx.fillRoundedRect(pl.x + 1, pl.y, Math.max(4, pl.w - 2), 5, { tl: 12, tr: 12, bl: 2, br: 2 });
+          if (isFloating) {
+            gfx.lineStyle(1.6, a1, 0.36);
+            gfx.strokeRoundedRect(pl.x, pl.y, pl.w, pl.h, corners);
+          } else {
+            gfx.lineStyle(1, a1, 0.22);
+            for (let cx = pl.x + 28; cx < pl.x + pl.w - 30; cx += 72) {
+              gfx.strokeRoundedRect(cx, pl.y + 18, 22, 10, 4);
+            }
+          }
+          const bodyRect = this.add.rectangle(pl.x + pl.w * 0.5, pl.y + pl.h * 0.5, pl.w, pl.h, 0, 0);
+          this.physics.add.existing(bodyRect, true);
+          this.solidGroup.add(bodyRect);
+        } else if (pl.type === 'oneway') {
+          const gfx = this.add.graphics().setDepth(2);
+          gfx.fillStyle(a1, 0.16);
+          gfx.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, 8);
+          gfx.fillStyle(a1, 0.95);
+          gfx.fillRoundedRect(pl.x, pl.y, pl.w, 4, 3);
+          const bodyRect = this.add.rectangle(pl.x + pl.w * 0.5, pl.y + pl.h * 0.5, pl.w, pl.h, 0, 0);
+          this.physics.add.existing(bodyRect, true);
+          this.onewayGroup.add(bodyRect);
+        } else if (pl.type === 'crumble') {
+          const gfx = this.add.graphics().setDepth(3);
+          gfx.fillStyle(0x7c2d12, 0.95);
+          gfx.fillRoundedRect(-pl.w * 0.5, -pl.h * 0.5, pl.w, pl.h, 8);
+          gfx.lineStyle(2, 0xfb923c, 1);
+          gfx.strokeRoundedRect(-pl.w * 0.5, -pl.h * 0.5, pl.w, pl.h, 8);
+          gfx.setPosition(pl.x + pl.w * 0.5, pl.y + pl.h * 0.5);
+
+          const bodyRect = this.add.rectangle(pl.x + pl.w * 0.5, pl.y + pl.h * 0.5, pl.w, pl.h, 0, 0);
+          this.physics.add.existing(bodyRect, true);
+          const item = { ...pl, gfx, rect: bodyRect, state: 'idle', timer: 0 };
+          this.crumblePlatforms.push(item);
+        } else if (pl.type === 'routerBridge' || pl.type === 'latencyBridge') {
+          const rect = this.add.rectangle(pl.x + pl.w * 0.5, pl.y + pl.h * 0.5, pl.w, pl.h, 0, 0);
+          this.physics.add.existing(rect, true);
+          rect.body.enable = false;
+          const gfx = this.add.graphics().setPosition(pl.x + pl.w * 0.5, pl.y + pl.h * 0.5).setDepth(2);
+          drawRoundedBox(gfx, pl.w, pl.h, 0xf43f5e, 0.12, 0xf43f5e, 0.65, 9);
+          const obj = { ...pl, rect, gfx, active: false };
+          if (pl.type === 'routerBridge') this.routerBridges.push(obj);
+          else this.latencyBridges.push(obj);
+        }
+      }
+    }
+
+    buildElevators() {
+      for (const el of (this.def.elevators || [])) {
+        // Rounded glowing elevator capsule
+        const rect = this.add.rectangle(el.startX + el.w * 0.5, el.startY, el.w, el.h, 0, 0).setDepth(4);
+        this.physics.add.existing(rect, false);
+        rect.body.setImmovable(true);
+        rect.body.allowGravity = false;
+        rect.body.setFriction(1, 0);
+
+        const gfx = this.add.graphics().setDepth(4);
+        gfx.fillStyle(0x3b1f47, 0.96);
+        gfx.fillRoundedRect(-el.w * 0.5, -el.h * 0.5, el.w, el.h, 8);
+        gfx.lineStyle(2.5, 0xf97316, 1);
+        gfx.strokeRoundedRect(-el.w * 0.5, -el.h * 0.5, el.w, el.h, 8);
+        gfx.setPosition(rect.x, rect.y);
+
+        // Subtle track guide
+        const track = this.add.graphics().setDepth(1);
+        track.lineStyle(2, 0xf97316, 0.25);
+        track.lineBetween(el.startX + el.w * 0.5, el.endY, el.startX + el.w * 0.5, el.startY);
+
+        const arrowLbl = addCrispText(this, rect.x, rect.y - 16, '▲ ▼', {
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fbbf24'
+        }).setOrigin(0.5).setDepth(5);
+
+        this.elevators.push({
+          ...el,
+          rect,
+          gfx,
+          arrowLbl,
+          dir: -1, // Starts moving UP cleanly!
+          dwell: 0.4
+        });
+      }
+    }
+
+    build404Pits() {
+      for (const pit of (this.def.pits404 || [])) {
+        const g = this.add.graphics().setDepth(1);
+        g.fillGradientStyle(0xf43f5e, 0xf43f5e, 0xf43f5e, 0xf43f5e, 0.04, 0.04, 0.36, 0.36);
+        g.fillRoundedRect(pit.x, pit.y, pit.w, 120, 10);
+        addCrispText(this, pit.x + pit.w * 0.5, pit.y + 44, '404', {
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: '#fb7185'
+        }).setOrigin(0.5).setDepth(2);
+      }
+    }
+
+    buildSigns() {
+      for (const sg of (this.def.signs || [])) {
+        const strokeHex = parseInt(String(sg.color || '#f97316').replace('#', ''), 16) || 0xf97316;
+        // Ground signs go cleanly inside the dark floor slab below the courier's feet;
+        // elevated platform signs sit high overhead so the courier never blocks them
+        const signY = sg.y >= 640 ? sg.y + 44 : sg.y - 108;
+        addRoundedBadgeText(this, sg.x, signY, sg.text, '#faf8ff', strokeHex, '12px', 6);
+      }
+    }
+
+    buildGates() {
+      for (const g of (this.def.gates || [])) {
+        const isGood = g.kind === 'httpsValid';
+        const isFree = g.kind === 'freeVpn';
+        const isLockedDoor = g.kind === 'gate403' || g.kind === 'switchGate';
+        const col = isGood ? 0x10b981 : isFree ? 0xc084fc : 0xf43f5e;
+
+        const gfx = this.add.graphics().setPosition(g.x + g.w * 0.5, g.y + g.h * 0.5).setDepth(5);
+        drawRoundedBox(gfx, g.w, g.h, col, 0.24, col, 1, 10);
+
+        const lblColor = isGood ? '#34d399' : isFree ? '#e9d5ff' : '#fda4af';
+        const badgeY = isLockedDoor ? Math.max(g.y - 22, g.y + g.h - 142) : g.y - 24;
+        const { txt: lbl } = addRoundedBadgeText(this, g.x + g.w * 0.5, badgeY, g.sub || g.label, lblColor, col, '11px', 7);
+
+        let bodyRect = null;
+        if (isLockedDoor) {
+          bodyRect = this.add.rectangle(g.x + g.w * 0.5, g.y + g.h * 0.5, g.w, g.h, 0, 0);
+          this.physics.add.existing(bodyRect, true);
+          this.solidGroup.add(bodyRect);
+        }
+        this.gates.push({ ...g, gfx, lbl, bodyRect, triggered: false, open: false });
+      }
+    }
+
+    buildRouterSwitches() {
+      for (const sw of (this.def.routerSwitches || [])) {
+        const gfx = this.add.graphics().setPosition(sw.x, sw.y + 7).setDepth(5);
+        drawRoundedBox(gfx, 38, 14, 0xfbbf24, 1, 0xfef3c7, 1, 7);
+        addCrispText(this, sw.x, sw.y - 16, sw.label, {
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fbbf24'
+        }).setOrigin(0.5).setDepth(6);
+        this.routerSwitches.push({ ...sw, gfx, activated: false });
+      }
+    }
+
+    buildPortals() {
+      for (const pt of (this.def.portals301 || [])) {
+        const col = pt.color === '#a855f7' ? 0xa855f7 : 0xfbbf24;
+        const ring = this.add.circle(pt.x, pt.y + 30, 26, col, 0.24).setDepth(6);
+        ring.setStrokeStyle(3, col, 1);
+        this.tweens.add({ targets: ring, scale: 1.15, duration: 750, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        addCrispText(this, pt.x, pt.y - 12, pt.label, {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#fef3c7'
+        }).setOrigin(0.5).setDepth(7);
+        this.portals.push({ ...pt, ring });
+      }
+    }
+
+    buildCheckpoints() {
+      for (const cp of (this.def.checkpoints || [])) {
+        const pole = this.add.graphics().setPosition(cp.x, cp.y - 22).setDepth(4);
+        drawRoundedBox(pole, 5, 44, 0x716885, 1, null, 0, 2.5);
+        const orb = this.add.circle(cp.x + 7, cp.y - 38, 8, 0x3b3154).setStrokeStyle(2, 0xb4acc8).setDepth(5);
+        this.checkpoints.push({ ...cp, pole, orb, reached: false });
+      }
+    }
+
+    buildTcpStations() {
+      for (const st of (this.def.tcpStations || [])) {
+        const gfx = this.add.graphics().setPosition(st.x + st.w * 0.5, st.y + st.h * 0.5).setDepth(4);
+        drawRoundedBox(gfx, st.w, st.h, 0x10b981, 0.16, 0x10b981, 1, 12);
+        addCrispText(this, st.x + st.w * 0.5, st.y + 24, 'TCP\nبازیابی', {
+          fontSize: '10.5px',
+          fontStyle: 'bold',
+          color: '#34d399',
+          align: 'center'
+        }).setOrigin(0.5).setDepth(5);
+        this.tcpStations.push({ ...st, gfx });
+      }
+    }
+
+    buildZappers() {
+      for (const z of (this.def.zappers || [])) {
+        const gfx = this.add.graphics().setPosition(z.x + z.w * 0.5, z.y + z.h * 0.5).setDepth(6);
+        drawRoundedBox(gfx, z.w - 6, z.h, 0xf43f5e, 0.9, 0xfef3c7, 0.75, 8);
+        gfx.setAlpha(0.25);
+        this.zappers.push({ ...z, gfx, active: false });
+      }
+    }
+
+    buildDdosNodes() {
+      for (const nd of (this.def.ddosNodes || [])) {
+        const ring = this.add.circle(nd.x, nd.y, 24, 0xf43f5e, 0.25).setStrokeStyle(3, 0xfbbf24).setDepth(6);
+        this.tweens.add({ targets: ring, scale: 1.12, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        const lbl = addCrispText(this, nd.x, nd.y - 36, nd.label, {
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fbbf24'
+        }).setOrigin(0.5).setDepth(7);
+        this.ddosNodes.push({ ...nd, ring, lbl, active: false });
+      }
+    }
+
+    buildDdosSpawners() {
+      this.ddosGfx = this.add.graphics().setDepth(8);
+      for (const sp of (this.def.ddosSpawners || [])) {
+        this.ddosSpawners.push({ ...sp, state: 'idle', prog: 0 });
+      }
+    }
+
+    buildTimedRun() {
+      if (!this.def.timedRun) return;
+      const tr = this.def.timedRun;
+      const sensorGfx = this.add.graphics().setPosition(tr.sensorX, tr.sensorY - 4).setDepth(5);
+      drawRoundedBox(sensorGfx, 44, 10, 0xfbbf24, 1, 0xfef3c7, 0.9, 5);
+
+      const gateGfx = this.add.graphics().setPosition(tr.gateX + 14, tr.gateY + tr.gateH * 0.5).setDepth(5);
+      drawRoundedBox(gateGfx, 28, tr.gateH, 0xf43f5e, 0.28, 0xf43f5e, 1, 10);
+
+      const bodyRect = this.add.rectangle(tr.gateX + 14, tr.gateY + tr.gateH * 0.5, 28, tr.gateH, 0, 0);
+      this.physics.add.existing(bodyRect, true);
+      this.solidGroup.add(bodyRect);
+
+      const retryPad = this.add.graphics().setPosition(tr.resetPadX, tr.sensorY - 4).setVisible(false).setDepth(5);
+      drawRoundedBox(retryPad, 40, 10, 0xf97316, 1, 0xfef3c7, 0.9, 5);
+      const retryLbl = addCrispText(this, tr.resetPadX, tr.sensorY - 22, 'تلاش مجدد', {
+        fontSize: '10.5px',
+        fontStyle: 'bold',
+        color: '#fb923c'
+      }).setOrigin(0.5).setVisible(false).setDepth(6);
+
+      const timerGfx = this.add.graphics().setDepth(7);
+      this.timedState = { ...tr, gateRect: gateGfx, bodyRect, retryPad, retryLbl, timerGfx, active: false, open: false, remaining: 0, closedOnce: false };
+    }
+
+    buildLatencySwitches() {
+      this.signalGfx = this.add.graphics().setDepth(5);
+      for (const sw of (this.def.latencySwitches || [])) {
+        const gfx = this.add.graphics().setPosition(sw.x + sw.w * 0.5, sw.y + sw.h * 0.5).setDepth(5);
+        drawRoundedBox(gfx, sw.w, sw.h, 0xfbbf24, 1, 0xfef3c7, 0.9, 7);
+        this.latencySwitches.push({ ...sw, gfx, pendingQueue: [], activeTimer: 0, signalProgress: -1 });
+      }
+    }
+
+    buildGoal() {
+      const g = this.def.goal;
+      const col = g.isServerCore ? 0xf43f5e : 0x10b981;
+      const cx = g.x + g.w * 0.5;
+      const cy = g.y + g.h * 0.5;
+      this.goalRect = this.add.graphics().setPosition(cx, cy).setDepth(5);
+      drawNetworkGoal(this.goalRect, g.w, g.h, col, !g.isServerCore);
+      this.goalRing = this.add.circle(cx, cy + 8, 15, 0xfbbf24, 0.14).setStrokeStyle(2.2, 0xfbbf24).setDepth(6);
+      this.tweens.add({ targets: this.goalRing, scale: 1.25, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const topTxt = g.isServerCore ? 'قفل ۵۰۳ (۰ از ۳ سپر)' : g.portLabel ? `${g.label} • ${g.portLabel}` : g.label;
+      this.goalLabel = addCrispText(this, cx, g.y - 16, topTxt, {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef3c7'
+      }).setOrigin(0.5).setDepth(7);
+    }
+
+    addBubble(key, x, y, text, tone = 'normal', duration = 2.1, cooldown = 2.8) {
+      if (key && this.bubbleCooldowns[key] && this.elapsed < this.bubbleCooldowns[key]) return;
+      if (key) this.bubbleCooldowns[key] = this.elapsed + cooldown;
+      if (this.bubbles.length >= 4) this.bubbles.shift();
+      this.bubbles.push({ id: Math.random().toString(36).slice(2), x, y, text, tone, ttl: duration });
+    }
+
+    pulseZoom(peak = 2.05, duration = 180) {
+      const cam = this.cameras.main;
+      this.tweens.killTweensOf(cam);
+      cam.setZoom(this.baseZoom || 2);
+      this.tweens.add({
+        targets: cam,
+        zoom: peak,
+        duration,
+        yoyo: true,
+        ease: 'Sine.easeOut'
+      });
+    }
+
+    toggleVpn() {
+      if (!this.def.hasVpn || App.mode !== 'PLAY') return;
+      this.vpnOn = !this.vpnOn;
+      global.PacketAudio.playVpn(this.vpnOn);
+      this.pulseZoom(2.06, 170);
+      this.emitter.emitParticleAt(this.player.x, this.player.y - 12, 24);
+      this.addBubble('vpn_t', this.player.x, this.player.y - 44, this.vpnOn ? 'لباس عربی فعال! (سرعت ۸۰٪)' : 'کت‌وشلوار برگشت! (سرعت ۱۰۰٪)', 'vpn', 1.6, 0.3);
+      UI.updateHud(this);
+    }
+
+    toggleProto() {
+      if (!this.def.hasProto || App.mode !== 'PLAY') return;
+      this.protoMode = this.protoMode === 'tcp' ? 'udp' : 'tcp';
+      global.PacketAudio.playProto(this.protoMode === 'tcp');
+      this.emitter.emitParticleAt(this.player.x, this.player.y - 12, 16);
+      this.addBubble('proto_t', this.player.x, this.player.y - 44, this.protoMode === 'tcp' ? 'TCP: مطمئن و بازیابی‌پذیر' : 'UDP: حداکثر سرعت!', this.protoMode === 'tcp' ? 'safe' : 'normal', 1.5, 0.3);
+      UI.updateHud(this);
+    }
+
+    triggerDash() {
+      if (this.dashCooldown > 0 || App.mode !== 'PLAY') return;
+      if (this.def.hasVpn && this.vpnOn) {
+        this.addBubble('vpn_nodash', this.player.x, this.player.y - 44, 'با لباس VPN سرعت محدود است — پرش پهن نمی‌شود!', 'warn', 1.6, 1.5);
+        return;
+      }
+      this.dashTimer = 0.15;
+      this.dashCooldown = 1.1;
+      global.PacketAudio.playDash();
+      this.emitter.emitParticleAt(this.player.x, this.player.y, 12);
+    }
+
+    getZoneSpeedMult() {
+      let mult = 1.0;
+      if (this.def.hasVpn && this.vpnOn) mult *= 0.8;
+      if (this.def.hasVpn && this.freeVpnTimer > 0) mult *= 1.18;
+      if (this.def.hasProto) mult *= this.protoMode === 'tcp' ? 0.85 : 1.15;
+      if (this.def.slowZones) {
+        for (const z of this.def.slowZones) {
+          if (this.player.x + 14 > z.x && this.player.x - 14 < z.x + z.w) {
+            mult *= z.mult;
+            break;
+          }
+        }
+      }
+      return mult;
+    }
+
+    getCurrentPing() {
+      if (!this.def.pingZones) return 24;
+      for (const pz of this.def.pingZones) {
+        if (this.legIdx === 4 && this.player.x >= 2380 && this.player.y <= 510) return 20;
+        if (this.player.x + 14 > pz.x && this.player.x - 14 < pz.x + pz.w) return pz.pingMs;
+      }
+      return 24;
+    }
+
+    snifferSeesPlayer(s) {
+      const eyeX = s.x;
+      const eyeY = s.y - 26;
+      const dx = this.player.x - eyeX;
+      if (s.dir > 0 && (dx < -10 || dx > s.range)) return false;
+      if (s.dir < 0 && (dx > 10 || dx < -s.range)) return false;
+      if (Math.abs(this.player.y - eyeY) > 52) return false;
+      return true;
+    }
+
+    handleHazardHit(title, reason) {
+      if (this.invulnTimer > 0) return;
+      if (App.difficulty === 'normal') {
+        this.cameras.main.shake(170, 0.012);
+        this.cameras.main.flash(180, 244, 63, 94, false);
+        global.PacketAudio.playAlert();
+        this.emitter.emitParticleAt(this.player.x, this.player.y, 20);
+        this.player.setPosition(this.respawnPos.x, this.respawnPos.y - 42);
+        this.player.body.setVelocity(0, 0);
+        this.invulnTimer = 1.0;
+        this.leak = Math.min(this.leak, 35);
+        this.trailHistory = [];
+        for (const cr of this.crumblePlatforms) {
+          cr.state = 'idle';
+          cr.timer = 0;
+          cr.gfx.setVisible(true);
+          cr.gfx.setPosition(cr.x + cr.w * 0.5, cr.y + cr.h * 0.5);
+          cr.rect.body.enable = true;
+        }
+        this.addBubble('respawn', this.player.x, this.player.y - 44, 'بازگشت به ایستگاه امن!', 'warn', 1.7, 1.0);
+      } else {
+        this.failLeg(title, reason);
+      }
+    }
+
+    failLeg(title, reason) {
+      if (App.mode !== 'PLAY') return;
+      App.mode = 'LOSE';
+      this.physics.pause();
+      global.PacketAudio.playLose();
+      document.getElementById('lose-title').textContent = title;
+      document.getElementById('lose-reason').textContent = reason;
+      UI.syncScreens();
+    }
+
+    winLeg() {
+      if (App.mode !== 'PLAY') return;
+      App.mode = 'WIN_ANIM';
+      this.physics.pause();
+      global.PacketAudio.playStamp();
+      global.PacketAudio.playWin();
+      this.cameras.main.flash(260, 16, 185, 129, false);
+
+      const aliveFollowers = this.followers.filter((f) => f.alive).length;
+      const bitsEarned = this.dataBits.filter((b) => b.collected).length;
+      const bitsTotal = this.dataBits.length;
+      const baseStampScore = 100 * (this.legIdx + 1);
+      const packetScore = aliveFollowers * 50;
+      const bitsScore = bitsEarned * 35;
+      const timeBonus = Math.max(0, Math.round(220 - this.elapsed * 2.0));
+      const privacyBonus = this.def.hasLeak ? Math.max(0, Math.round(100 - this.leak)) : 100;
+      const total = baseStampScore + packetScore + bitsScore + timeBonus + privacyBonus;
+
+      const maxPossible = baseStampScore + (this.def.followerCount || 0) * 50 + bitsTotal * 35 + 320;
+      let stars = 1;
+      if (total >= maxPossible * 0.78) stars = 3;
+      else if (total >= maxPossible * 0.54) stars = 2;
+
+      App.sessionScores[this.legIdx] = Math.max(App.sessionScores[this.legIdx], total);
+      App.sessionStars[this.legIdx] = Math.max(App.sessionStars[this.legIdx], stars);
+
+      if (total > Storage.data.bestScores[this.legIdx]) Storage.data.bestScores[this.legIdx] = total;
+      if (stars > Storage.data.bestStars[this.legIdx]) Storage.data.bestStars[this.legIdx] = stars;
+      if (this.legIdx + 1 > Storage.data.unlockedIdx && this.legIdx < 5) Storage.data.unlockedIdx = this.legIdx + 1;
+      Storage.save();
+
+      App.lastScore = {
+        total,
+        bits: `${bitsEarned}/${bitsTotal}`,
+        bonus: timeBonus + privacyBonus,
+        stars,
+        stamp: this.def.stampLabel,
+        timeStr: UI.formatTime(this.elapsed)
+      };
+
+      if (this.legIdx === 5) {
+        App.mode = 'FINAL';
+        UI.renderFinal();
+      } else {
+        App.mode = 'SUMMARY';
+        UI.renderSummary();
+      }
+      UI.syncScreens();
+    }
+
+    update(_, deltaMs) {
+      if (App.mode !== 'PLAY') return;
+      const dt = Math.min(0.035, deltaMs / 1000);
+      this.elapsed += dt;
+      global.PacketAudio.tickMusic(dt);
+
+      if (this.introTimer > 0) {
+        this.introTimer -= dt;
+        if (this.introTimer <= 0) document.getElementById('intro-banner').classList.remove('visible');
+      }
+      if (this.invulnTimer > 0) {
+        this.invulnTimer -= dt;
+        this.player.setAlpha(Math.floor(this.elapsed * 20) % 2 === 0 ? 0.35 : 1);
+      } else {
+        this.player.setAlpha(1);
+      }
+      if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+      if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
+      if (this.droppingThrough > 0) this.droppingThrough = Math.max(0, this.droppingThrough - dt);
+
+      if (this.freeVpnTimer > 0) {
+        this.freeVpnTimer -= dt;
+        if (this.freeVpnTimer <= 0 && !this.freeVpnTainted) {
+          this.freeVpnTainted = true;
+          this.leak = Math.min(100, this.leak + (App.difficulty === 'hard' ? 58 : 48));
+          this.cameras.main.shake(170, 0.01);
+          global.PacketAudio.playAlert();
+          this.addBubble('freevpn', this.player.x, this.player.y - 44, 'ممنون از رمز کارتت! لو رفتی!', 'warn', 2.6, 5);
+        }
+      }
+
+      // 1. Velocity-Driven Moving Elevators with smooth dwell pause!
+      let onElevator = null;
+      for (const el of this.elevators) {
+        if (el.dwell > 0) {
+          el.dwell -= dt;
+          el.rect.body.setVelocityY(0);
+        } else {
+          el.rect.body.setVelocityY(el.speed * el.dir);
+          if (el.dir < 0 && el.rect.y <= el.endY) {
+            el.rect.y = el.endY;
+            el.rect.body.setVelocityY(0);
+            el.dir = 1;
+            el.dwell = 0.55;
+          } else if (el.dir > 0 && el.rect.y >= el.startY) {
+            el.rect.y = el.startY;
+            el.rect.body.setVelocityY(0);
+            el.dir = -1;
+            el.dwell = 0.55;
+          }
+        }
+        el.gfx.setPosition(el.rect.x, el.rect.y);
+        el.arrowLbl.setPosition(el.rect.x, el.rect.y - 16);
+
+        // Detect cleanly if player is standing on this elevator
+        if (
+          Math.abs(this.player.body.bottom - el.rect.body.top) <= 8 &&
+          this.player.body.right > el.rect.body.left + 2 &&
+          this.player.body.left < el.rect.body.right - 2 &&
+          this.player.body.velocity.y >= -10
+        ) {
+          onElevator = el;
+        }
+      }
+
+      // 2. Direct Keyboard + Touch Controls (Arrows & WASD & Space & Shift & V & T)
+      if (this.def.hasVpn && InputState.wasPressed('KeyV')) this.toggleVpn();
+      if (this.def.hasProto && InputState.wasPressed('KeyT')) this.toggleProto();
+
+      const mult = this.getZoneSpeedMult();
+      this.currentMult = mult;
+      this.currentPing = this.getCurrentPing();
+      const maxSpeed = 265 * mult;
+
+      const leftHeld = InputState.isDown('ArrowLeft') || InputState.isDown('KeyA') || App.touch.left;
+      const rightHeld = InputState.isDown('ArrowRight') || InputState.isDown('KeyD') || App.touch.right;
+      const downHeld = InputState.isDown('ArrowDown') || InputState.isDown('KeyS');
+
+      const jumpJustPressed =
+        InputState.wasPressed('Space') ||
+        InputState.wasPressed('ArrowUp') ||
+        InputState.wasPressed('KeyW') ||
+        (App.touch.jump && !App.touch.prevJump);
+      const jumpJustReleased =
+        InputState.wasReleased('Space') ||
+        InputState.wasReleased('ArrowUp') ||
+        InputState.wasReleased('KeyW') ||
+        (!App.touch.jump && App.touch.prevJump);
+      const dashPressed =
+        InputState.wasPressed('ShiftLeft') ||
+        InputState.wasPressed('ShiftRight') ||
+        (App.touch.dash && !App.touch.prevDash);
+
+      App.touch.prevJump = App.touch.jump;
+      App.touch.prevDash = App.touch.dash;
+
+      if (dashPressed) this.triggerDash();
+
+      const moveDir = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
+      if (moveDir !== 0) this.facing = moveDir;
+
+      if (this.dashTimer > 0) {
+        this.dashTimer -= dt;
+        const dashSpeed = (this.vpnOn || mult < 0.8) ? 290 : 580;
+        this.player.body.allowGravity = false;
+        this.player.body.setVelocity(this.facing * dashSpeed, 0);
+        if (Math.random() < 0.78) {
+          const ghost = this.add.sprite(this.player.x, this.player.y, this.player.texture.key)
+            .setScale(0.36).setFlipX(this.player.flipX).setAlpha(0.52).setTint(0xf97316).setDepth(11);
+          this.tweens.add({ targets: ghost, alpha: 0, duration: 190, ease: 'Sine.easeOut', onComplete: () => ghost.destroy() });
+        }
+      } else {
+        this.player.body.allowGravity = true;
+        if (moveDir !== 0) {
+          this.player.body.setVelocityX(moveDir * maxSpeed);
+        } else {
+          this.player.body.setVelocityX(this.player.body.velocity.x * 0.72);
+          if (Math.abs(this.player.body.velocity.x) < 12) this.player.body.setVelocityX(0);
+        }
+      }
+
+      const grounded = this.player.body.blocked.down || this.player.body.touching.down || !!onElevator;
+      if (downHeld && grounded) this.droppingThrough = 0.16;
+
+      if (grounded) this.coyoteTimer = 0.12;
+      else this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+
+      if (jumpJustPressed) this.jumpBufferTimer = 0.12;
+      else this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+
+      if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+        this.player.body.setVelocityY(-735);
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+        global.PacketAudio.playJump();
+        this.emitter.emitParticleAt(this.player.x, this.player.y + 20, 7);
+      }
+
+      if (jumpJustReleased && this.player.body.velocity.y < -220) {
+        this.player.body.setVelocityY(this.player.body.velocity.y * 0.48);
+      }
+
+      if (!this.wasGrounded && grounded) {
+        global.PacketAudio.playLand();
+        this.emitter.emitParticleAt(this.player.x, this.player.y + 21, 5);
+      }
+      this.wasGrounded = grounded;
+
+      // Expressive 4-frame Courier Animation + Smooth Tilt Lean
+      const walkFrames = ['walk0', 'walk1', 'walk2', 'walk3'];
+      let pose = 'idle';
+      let targetRot = 0;
+      if (!grounded) {
+        pose = 'jump';
+        targetRot = clamp(this.player.body.velocity.y * 0.00012 * this.facing, -0.07, 0.07);
+      } else if (Math.abs(this.player.body.velocity.x) > 18) {
+        this.walkTimer += dt * 14 * mult;
+        pose = walkFrames[Math.floor(this.walkTimer) % 4];
+        targetRot = (this.dashTimer > 0 ? 0.09 : 0.045) * this.facing;
+      }
+      this.player.rotation += (targetRot - this.player.rotation) * Math.min(1, dt * 16);
+      const variant = this.freeVpnTimer > 0 ? 'crown' : this.vpnOn ? 'arab' : this.sealed ? 'https' : 'suit';
+      this.player.setTexture(`courier_${variant}_${pose}`);
+      this.player.setFlipX(this.facing < 0);
+
+      // Clear per-frame input edge triggers AFTER reading them
+      InputState.endFrame();
+
+      if (this.player.y > this.def.height + 40) {
+        if (App.difficulty === 'normal') this.handleHazardHit('سقوط در خطای ۴۰۴!', 'مسیر پیدا نشد (404 Not Found).');
+        else this.failLeg('سقوط در خطای ۴۰۴!', 'مسیر زیر پایت وجود نداشت (404 Not Found).');
+        return;
+      }
+
+      // Crumble bridges
+      for (const cr of this.crumblePlatforms) {
+        if (cr.state === 'shaking') {
+          cr.timer -= dt;
+          cr.gfx.x = cr.x + cr.w * 0.5 + (Math.random() - 0.5) * 4;
+          if (cr.timer <= 0) {
+            cr.state = 'fallen';
+            cr.timer = 2.6;
+            cr.gfx.setVisible(false);
+            cr.rect.body.enable = false;
+            this.emitter.emitParticleAt(cr.x + cr.w * 0.5, cr.y, 12);
+          }
+        } else if (cr.state === 'fallen') {
+          cr.timer -= dt;
+          if (cr.timer <= 0) {
+            cr.state = 'idle';
+            cr.gfx.setPosition(cr.x + cr.w * 0.5, cr.y + cr.h * 0.5);
+            cr.gfx.setVisible(true);
+            cr.rect.body.enable = true;
+          }
+        }
+      }
+
+      // Golden Data Bits
+      for (const b of this.dataBits) {
+        if (b.collected) continue;
+        if (Phaser.Math.Distance.Between(this.player.x, this.player.y, b.x, b.y) < 32) {
+          b.collected = true;
+          b.sprite.destroy();
+          global.PacketAudio.playBit();
+          this.emitter.emitParticleAt(b.x, b.y, 14);
+        }
+      }
+
+      // Checkpoints
+      for (const cp of this.checkpoints) {
+        if (!cp.reached && Math.abs(this.player.x - cp.x) < 32 && Math.abs(this.player.y + 20 - cp.y) < 55) {
+          cp.reached = true;
+          drawRoundedBox(cp.pole, 5, 44, 0x10b981, 1, null, 0, 2.5);
+          cp.orb.setFillStyle(0x10b981);
+          this.respawnPos = { x: cp.x, y: cp.y };
+          global.PacketAudio.playCheckpoint();
+          this.emitter.emitParticleAt(cp.x, cp.y - 35, 12);
+        }
+      }
+
+      // Router Switches
+      for (const sw of this.routerSwitches) {
+        if (!sw.activated && Phaser.Math.Distance.Between(this.player.x, this.player.y + 10, sw.x, sw.y) < 34) {
+          sw.activated = true;
+          drawRoundedBox(sw.gfx, 38, 14, 0x10b981, 1, 0xa7f3d0, 1, 7);
+          global.PacketAudio.playLock();
+          this.emitter.emitParticleAt(sw.x, sw.y, 16);
+          this.addBubble('sw_' + sw.id, sw.x, sw.y - 25, 'مسیر ثبت و باز شد!', 'safe', 2.0, 4);
+
+          for (const rb of this.routerBridges) {
+            if (rb.switchId === sw.id) {
+              rb.active = true;
+              drawRoundedBox(rb.gfx, rb.w, rb.h, 0xf97316, 0.35, 0xfbbf24, 1, 9);
+              rb.rect.body.enable = true;
+            }
+          }
+          for (const g of this.gates) {
+            if (g.kind === 'switchGate' && g.switchId === sw.id && !g.open) {
+              g.open = true;
+              if (g.bodyRect) g.bodyRect.body.enable = false;
+              this.tweens.killTweensOf(g.gfx);
+              this.tweens.add({ targets: g.gfx, scaleY: 0.08, y: g.y + 8, alpha: 0.25, duration: 260, ease: 'Back.easeOut' });
+            }
+          }
+        }
+      }
+
+      // 301 Redirect Portals
+      if (this.portalCooldown <= 0) {
+        for (const pt of this.portals) {
+          if (Phaser.Math.Distance.Between(this.player.x, this.player.y, pt.x, pt.y + 24) < 36) {
+            this.portalCooldown = 0.7;
+            global.PacketAudio.playPortal();
+            this.cameras.main.flash(180, 168, 85, 247, false);
+            this.player.setPosition(pt.targetX, pt.targetY);
+            this.player.body.setVelocity(0, -120);
+            this.emitter.emitParticleAt(pt.targetX, pt.targetY, 18);
+            this.addBubble('pt_' + pt.id, pt.targetX, pt.targetY - 40, 'ریدایرکت ۳۰۱ انجام شد!', 'safe', 1.8, 1);
+            break;
+          }
+        }
+      }
+
+      // Gates
+      for (const g of this.gates) {
+        if (g.kind === 'gate403') {
+          const shouldOpen = !!this.vpnOn;
+          if (shouldOpen && !g.open) {
+            g.open = true;
+            drawRoundedBox(g.gfx, g.w, g.h, 0x10b981, 0.22, 0x10b981, 1, 10);
+            this.tweens.killTweensOf(g.gfx);
+            this.tweens.add({ targets: g.gfx, scaleY: 0.12, y: g.y + 12, duration: 240, ease: 'Back.easeOut' });
+            if (g.bodyRect) g.bodyRect.body.enable = false;
+            global.PacketAudio.playLock();
+            const cam = this.cameras.main;
+            const viewX = cam.worldView.x;
+            const viewW = cam.worldView.width || LOGICAL_W;
+            if (g.x >= viewX - 60 && g.x <= viewX + viewW + 60) {
+              this.addBubble('g403_' + g.id, g.x + 16, g.y + g.h - 110, 'اهلاً و سهلاً! عقال و دشداشت که اوکیه، بفرما!', 'vpn', 2.6, 3.0);
+            }
+          } else if (!shouldOpen && g.open) {
+            g.open = false;
+            drawRoundedBox(g.gfx, g.w, g.h, 0xf43f5e, 0.24, 0xf43f5e, 1, 10);
+            this.tweens.killTweensOf(g.gfx);
+            this.tweens.add({ targets: g.gfx, scaleY: 1, y: g.y + g.h * 0.5, duration: 220, ease: 'Bounce.easeOut' });
+            if (g.bodyRect) g.bodyRect.body.enable = true;
+          }
+        } else if (!g.triggered) {
+          const gx = g.x + g.w * 0.5;
+          const gy = g.y + g.h * 0.5;
+          if (Math.abs(this.player.x - gx) < g.w * 0.5 + 12 && Math.abs(this.player.y - gy) < g.h * 0.5 + 16) {
+            g.triggered = true;
+            if (g.kind === 'httpsValid') {
+              this.sealed = true;
+              global.PacketAudio.playLock();
+              global.PacketAudio.setZone('https');
+              this.pulseZoom(2.05, 190);
+              this.emitter.emitParticleAt(this.player.x, this.player.y, 24);
+              this.addBubble('sealed', this.player.x, this.player.y - 44, 'نامه با HTTPS (۴۴۳) قفل شد!', 'safe', 2.4, 5);
+            } else if (g.kind === 'httpsFake') {
+              this.leak = Math.min(100, this.leak + (App.difficulty === 'hard' ? 68 : 55));
+              this.cameras.main.shake(180, 0.015);
+              this.cameras.main.flash(200, 244, 63, 94, false);
+              global.PacketAudio.playAlert();
+              this.addBubble('mitm', gx, g.y - 12, 'در HTTP (۸۰) رمز بدون قفل می‌رود! شنود شد!', 'warn', 2.8, 5);
+            } else if (g.kind === 'freeVpn') {
+              this.freeVpnTimer = 1.6;
+              global.PacketAudio.playVpn(true);
+              this.addBubble('crown', this.player.x, this.player.y - 44, 'VPN رایگان سریع! ...صبر کن!', 'vpn', 1.6, 5);
+            }
+          }
+        }
+      }
+
+      // Sniffers
+      this.snifferGfx.clear();
+      let beingSeen = false;
+      for (const s of this.sniffers) {
+        s.x += s.dir * s.speed * dt;
+        if (s.x >= s.maxX) { s.x = s.maxX; s.dir = -1; }
+        else if (s.x <= s.minX) { s.x = s.minX; s.dir = 1; }
+        s.animTimer += dt * 6;
+        s.sprite.setPosition(s.x, s.y);
+        s.sprite.setTexture(`sniffer_${Math.floor(s.animTimer) % 2}`);
+        s.sprite.setFlipX(s.dir < 0);
+
+        const shield = this.sealed || this.vpnOn;
+        this.snifferGfx.fillStyle(shield ? 0x10b981 : 0xfbbf24, shield ? 0.16 : 0.25);
+        this.snifferGfx.beginPath();
+        this.snifferGfx.moveTo(s.x, s.y - 26);
+        this.snifferGfx.lineTo(s.x + s.dir * s.range, s.y - 62);
+        this.snifferGfx.lineTo(s.x + s.dir * s.range, s.y);
+        this.snifferGfx.closePath();
+        this.snifferGfx.fillPath();
+
+        if (this.snifferSeesPlayer(s)) {
+          if (shield) {
+            this.addBubble('snf_' + s.id, s.x, s.y - 54, this.sealed ? 'فقط قفل می‌بینم!' : 'کجاست؟ تونل بسته‌ست!', 'safe', 1.8, 3.2);
+          } else {
+            beingSeen = true;
+            this.addBubble('snfs_' + s.id, s.x, s.y - 54, 'رمز رو دیدم!!', 'warn', 1.2, 2.0);
+          }
+        }
+      }
+
+      if (this.def.hasLeak) {
+        if (beingSeen) {
+          const rate = App.difficulty === 'hard' ? 36 : 25;
+          this.leak = Math.min(100, this.leak + rate * dt);
+        } else {
+          const cool = App.difficulty === 'hard' ? 3 : 6;
+          this.leak = Math.max(0, this.leak - cool * dt);
+        }
+        if (this.leak >= 100) {
+          if (App.difficulty === 'normal') this.handleHazardHit('نشت اطلاعات ۱۰۰٪!', 'جاسوس‌ها کل رمز کارت بانکی را خواندند!');
+          else this.failLeg('نشت اطلاعات ۱۰۰٪!', 'نامه قبل از رسیدن به سرور شنود شد!');
+          return;
+        }
+      }
+
+      // TCP Stations
+      for (const st of this.tcpStations) {
+        if (Math.abs(this.player.x - (st.x + st.w * 0.5)) < 36 && Math.abs(this.player.y - (st.y + st.h * 0.5)) < 48) {
+          const anyDead = this.followers.some((f) => !f.alive);
+          if (this.protoMode === 'tcp') {
+            let restored = 0;
+            for (const f of this.followers) {
+              if (!f.alive) { f.alive = true; f.sprite.setVisible(true); restored++; }
+            }
+            if (restored > 0) {
+              global.PacketAudio.playLock();
+              this.emitter.emitParticleAt(st.x + 29, st.y + 30, 18);
+              this.addBubble('tcp_r', st.x + 29, st.y - 12, `${toFaDigits(restored)} پاکت افتاده با TCP دوباره ارسال شد!`, 'safe', 2.4, 2.0);
+            }
+          } else if (anyDead) {
+            this.addBubble('tcp_need', st.x + 29, st.y - 12, 'در UDP بازیابی نیست! کلید T (TCP) را بزن', 'warn', 2.2, 2.2);
+          }
+        }
+      }
+
+      // Zappers
+      for (const z of this.zappers) {
+        const cyc = (this.elapsed + z.phase) % z.period;
+        z.active = cyc < z.activeDur;
+        z.gfx.setAlpha(z.active ? 0.96 : 0.24);
+        z.gfx.setScale(z.active ? 1.06 : 0.88, 1);
+        if (this.invulnTimer <= 0 && z.active && Math.abs(this.player.x - (z.x + z.w * 0.5)) < 20 && Math.abs(this.player.y + 10 - (z.y + z.h * 0.5)) < 26) {
+          this.player.body.setVelocity(-this.facing * 180, -250);
+          this.invulnTimer = 0.65;
+          global.PacketAudio.playAlert();
+        }
+      }
+
+      // Timed UDP Gate
+      if (this.timedState) {
+        const ts = this.timedState;
+        const arcY = ts.gateY + ts.gateH - 135;
+        ts.timerGfx.clear();
+        if (ts.active && ts.open) {
+          ts.remaining -= dt;
+          const frac = Math.max(0, ts.remaining / ts.duration);
+          ts.timerGfx.lineStyle(4, frac < 0.35 ? 0xf43f5e : 0x10b981, 1);
+          ts.timerGfx.beginPath();
+          ts.timerGfx.arc(ts.gateX + 14, arcY, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+          ts.timerGfx.strokePath();
+
+          if (ts.remaining <= 0) {
+            ts.open = false;
+            ts.active = false;
+            ts.closedOnce = true;
+            ts.gateRect.setVisible(true);
+            ts.bodyRect.body.enable = true;
+            ts.retryPad.setVisible(true);
+            if (ts.retryLbl) ts.retryLbl.setVisible(true);
+            global.PacketAudio.playAlert();
+            this.addBubble('tc', ts.gateX, arcY, 'بسته شد! با TCP دیر رسیدی — برو روی UDP (T)', 'warn', 3.0, 2.0);
+          }
+        }
+        if (!ts.open && Math.abs(this.player.x - ts.sensorX) < 28 && Math.abs(this.player.y + 21 - ts.sensorY) < 28) {
+          ts.active = true;
+          ts.open = true;
+          ts.remaining = ts.duration;
+          ts.gateRect.setVisible(false);
+          ts.bodyRect.body.enable = false;
+          global.PacketAudio.playSwitch();
+          this.addBubble('tgo', ts.sensorX, ts.sensorY - 40, 'دروازه باز شد! سریع بدو!', 'safe', 1.6, 1.8);
+        }
+        if (!ts.open && ts.closedOnce && Math.abs(this.player.x - ts.resetPadX) < 26 && Math.abs(this.player.y + 21 - ts.sensorY) < 28) {
+          this.player.setPosition(ts.returnX, ts.sensorY - 36);
+          this.player.body.setVelocity(0, 0);
+          this.trailHistory = [];
+          global.PacketAudio.playCheckpoint();
+          this.addBubble('ret', this.player.x, this.player.y - 44, 'حالت UDP (T) بزن و بدو!', 'normal', 2.0, 1.5);
+        }
+      }
+
+      // Follower Mini-Packets
+      this.trailHistory.unshift({ x: this.player.x, y: this.player.y });
+      if (this.trailHistory.length > 140) this.trailHistory.pop();
+      for (let i = 0; i < this.followers.length; i++) {
+        const f = this.followers[i];
+        if (!f.alive) continue;
+        const idx = Math.min(this.trailHistory.length - 1, (i + 1) * 14);
+        if (idx >= 0 && this.trailHistory[idx]) {
+          const tgt = this.trailHistory[idx];
+          f.x += (tgt.x - this.facing * 6 - f.x) * Math.min(1, dt * 14);
+          f.y += (tgt.y + 12 - f.y) * Math.min(1, dt * 14);
+          f.sprite.setPosition(f.x, f.y);
+          f.sprite.setTexture(this.protoMode === 'udp' && this.def.hasProto ? 'packet_udp' : 'packet_tcp');
+        }
+        let killed = false;
+        for (const cr of this.crumblePlatforms) {
+          if (cr.state === 'fallen' && Math.abs((f.y + 12) - cr.y) <= 14 && f.x > cr.x + 8 && f.x < cr.x + cr.w - 8) {
+            killed = true;
+            break;
+          }
+        }
+        if (!killed) {
+          for (const z of this.zappers) {
+            if (z.active && Math.abs(f.x - (z.x + z.w * 0.5)) < 16 && Math.abs(f.y - (z.y + z.h * 0.5)) < 22) {
+              killed = true;
+              break;
+            }
+          }
+        }
+        if (!killed) {
+          for (const sp of this.ddosSpawners) {
+            if (sp.state === 'fire') {
+              const hit = sp.kind === 'rain'
+                ? (f.x > sp.x + 6 && f.x < sp.x + sp.w - 6 && f.y > sp.yTop && f.y < sp.yBot)
+                : (f.x > sp.minX && f.x < sp.maxX && Math.abs(f.y - (sp.y + 16)) < 22);
+              if (hit) { killed = true; break; }
+            }
+          }
+        }
+        if (killed) {
+          f.alive = false;
+          f.sprite.setVisible(false);
+          global.PacketAudio.playPacketPop();
+          this.emitter.emitParticleAt(f.x, f.y, 12);
+          const lossLine = this.protoMode === 'udp' && this.def.hasProto
+            ? 'در UDP گم شدم و برنمی‌گردم!'
+            : 'افتادم... ایستگاه سبز TCP برم می‌گرداند!';
+          this.addBubble('fd_' + i, f.x, f.y - 18, lossLine, 'warn', 2.2, 1.5);
+        }
+      }
+
+      if (this.def.requireOneFollower && this.followers.length > 0 && this.followers.every((f) => !f.alive)) {
+        if (App.difficulty === 'normal') {
+          for (const f of this.followers) { f.alive = true; f.sprite.setVisible(true); }
+          this.handleHazardHit('همهٔ پاکت‌ها گم شدند!', 'بازگشت به آخرین ایستگاه امن.');
+        } else {
+          this.failLeg('همهٔ پاکت‌ها گم شدند!', 'هیچ پاکتی سالم نماند. از TCP استفاده کن!');
+        }
+        return;
+      }
+
+      // Latency Switches & Signal Orb (Leg 5)
+      this.signalGfx.clear();
+      for (const sw of this.latencySwitches) {
+        const sx = sw.x + sw.w * 0.5;
+        const sy = sw.y + sw.h;
+        this.signalGfx.lineStyle(2.5, sw.activeTimer > 0 ? 0x10b981 : 0xfbbf24, 0.7);
+        this.signalGfx.beginPath();
+        this.signalGfx.moveTo(sx, sy);
+        this.signalGfx.lineTo(sw.bridgeX, 668);
+        this.signalGfx.strokePath();
+
+        if (sw.activeTimer > 0) {
+          sw.activeTimer -= dt;
+          if (sw.activeTimer <= 0) {
+            for (const lb of this.latencyBridges) {
+              if (lb.bridgeId === sw.bridgeId) {
+                lb.active = false;
+                drawRoundedBox(lb.gfx, lb.w, lb.h, 0xf43f5e, 0.12, 0xf43f5e, 0.65, 9);
+                lb.rect.body.enable = false;
+              }
+            }
+          }
+        }
+        for (let i = sw.pendingQueue.length - 1; i >= 0; i--) {
+          sw.pendingQueue[i] -= dt;
+          sw.signalProgress = 1 - Math.max(0, sw.pendingQueue[i]) / sw.delay;
+          const ox = sx + (sw.bridgeX - sx) * sw.signalProgress;
+          const oy = sy + (668 - sy) * sw.signalProgress;
+          this.signalGfx.fillStyle(0xf97316, 1);
+          this.signalGfx.fillCircle(ox, oy, 6);
+          if (sw.pendingQueue[i] <= 0) {
+            sw.pendingQueue.splice(i, 1);
+            sw.signalProgress = -1;
+            sw.activeTimer = sw.openDuration;
+            for (const lb of this.latencyBridges) {
+              if (lb.bridgeId === sw.bridgeId) {
+                lb.active = true;
+                drawRoundedBox(lb.gfx, lb.w, lb.h, 0x10b981, 0.35, 0x10b981, 1, 9);
+                lb.rect.body.enable = true;
+              }
+            }
+            global.PacketAudio.playLock();
+            this.addBubble('br_on', sw.bridgeX + 90, 625, 'پاسخ سرور با ۴۸۰ms تأخیر رسید!', 'safe', 1.8, 2.0);
+          }
+        }
+        if (Math.abs(this.player.x - sx) < 28 && Math.abs(this.player.y + 18 - sy) < 26) {
+          if (sw.pendingQueue.length === 0 && sw.activeTimer < sw.openDuration - 0.5) {
+            sw.pendingQueue.push(sw.delay);
+            sw.signalProgress = 0;
+            global.PacketAudio.playSwitch();
+          }
+        }
+      }
+
+      // Armed Ping Shooters (Leg 5) — 480ms network delay between delayed image and dashed true character!
+      this.lagGfx.clear();
+      const targetLagTime = this.elapsed - 0.48;
+      for (const d of this.lagDrones) {
+        d.x += d.dir * d.speed * dt;
+        if (d.x >= d.maxX) { d.x = d.maxX; d.dir = -1; }
+        else if (d.x <= d.minX) { d.x = d.minX; d.dir = 1; }
+        d.history.push({ t: this.elapsed, x: d.x, y: d.y, dir: d.dir });
+        while (d.history.length > 2 && d.history[1].t <= targetLagTime) {
+          d.history.shift();
+        }
+        const delayed = d.history[0];
+        const halfW = (d.w || 42) * 0.5;
+        const halfH = (d.h || 42) * 0.5;
+        d.realSprite.setPosition(d.x + halfW, d.y + halfH - 4);
+        d.realSprite.setFlipX(d.dir < 0);
+        d.sprite.setPosition(delayed.x + halfW, delayed.y + halfH - 4);
+        d.sprite.setFlipX((delayed.dir !== undefined ? delayed.dir : d.dir) < 0);
+
+        this.lagGfx.lineStyle(1.8, 0xfbbf24, 0.65);
+        drawDashedSegment(this.lagGfx, delayed.x + halfW, delayed.y + halfH - 2, d.x + halfW, d.y + halfH - 2, 5, 4);
+
+        if (Math.abs(this.player.x - (d.x + halfW)) < 24 && Math.abs(this.player.y - (d.y + halfH)) < 28) {
+          this.handleHazardHit('تیرخوردی از دشمنِ پینگ بالا!', 'در بازی آنلاین با پینگ ۴۸۰ms جای واقعی دشمن مسلح (کاراکتر خط‌چین) جلوتر است.');
+          return;
+        }
+      }
+
+      // DDoS Defense Shields (Leg 6)
+      for (const nd of this.ddosNodes) {
+        if (!nd.active && Phaser.Math.Distance.Between(this.player.x, this.player.y, nd.x, nd.y) < 42) {
+          nd.active = true;
+          nd.ring.setFillStyle(0x10b981, 0.35).setStrokeStyle(3, 0x10b981);
+          this.activatedNodes++;
+          global.PacketAudio.playLock();
+          this.emitter.emitParticleAt(nd.x, nd.y, 24);
+          const loadPct = Math.max(0, Math.round(((3 - this.activatedNodes) / 3) * 100));
+          const allReady = this.activatedNodes >= 3;
+          this.goalLabel.setText(formatRtlText(allReady ? '۲۰۰ OK • سرور آزاد شد!' : `قفل ۵۰۳ (${toFaDigits(this.activatedNodes)} از ۳ سپر)`));
+          if (allReady) {
+            const gDef = this.def.goal;
+            drawNetworkGoal(this.goalRect, gDef.w, gDef.h, 0x10b981, true);
+            this.pulseZoom(2.06, 220);
+            if (this.def.runwaySummary && !this.runwayShown) {
+              this.runwayShown = true;
+              this.introTimer = 7.0;
+              UI.showIntro(this.def.runwaySummary, 'نتیجه');
+            }
+          }
+          const leftDirs = this.ddosNodes
+            .filter((item) => !item.active)
+            .map((item) => (item.x < 1200 ? 'چپ' : item.y < 460 ? 'بالا' : 'راست'));
+          const remMsg = leftDirs.length ? ` • مانده: ${leftDirs.join('، ')}` : ' • طوفان مهار شد! به سرور وسط برگرد';
+          this.addBubble('nd_' + nd.id, nd.x, nd.y - 30, `سپر فعال شد! بار سرور: ${toFaDigits(loadPct)}٪${remMsg}`, 'safe', 2.8, 4);
+        }
+      }
+
+      // DDoS Spawners (Shut down smoothly once all 3 shields are active!)
+      this.ddosGfx.clear();
+      const stormActive = !(this.def.goal.requiresNodes && this.activatedNodes >= this.def.goal.requiresNodes);
+      for (const sp of this.ddosSpawners) {
+        if (!stormActive) {
+          sp.state = 'idle';
+          continue;
+        }
+        const cyc = (this.elapsed + sp.phase) % sp.period;
+        if (cyc < sp.warnDur) {
+          sp.state = 'warn';
+          sp.prog = cyc / sp.warnDur;
+          this.ddosGfx.fillStyle(0xfbbf24, 0.16);
+          if (sp.kind === 'rain') {
+            this.ddosGfx.fillRoundedRect(sp.x + 8, sp.yTop, sp.w - 16, sp.yBot - sp.yTop, 8);
+          } else {
+            this.ddosGfx.fillRoundedRect(sp.minX, sp.y, sp.maxX - sp.minX, 34, 8);
+          }
+        } else if (cyc < sp.warnDur + sp.fireDur) {
+          sp.state = 'fire';
+          sp.prog = (cyc - sp.warnDur) / sp.fireDur;
+          this.ddosGfx.fillStyle(0xf43f5e, 0.28);
+          if (sp.kind === 'rain') {
+            this.ddosGfx.fillRoundedRect(sp.x + 6, sp.yTop, sp.w - 12, sp.yBot - sp.yTop, 8);
+            this.ddosGfx.fillStyle(0xf43f5e, 1);
+            for (let k = 0; k < 5; k++) {
+              const jy = sp.yTop + ((k * 75 + sp.prog * 340) % Math.max(40, sp.yBot - sp.yTop - 20));
+              this.ddosGfx.fillTriangle(sp.x + 22, jy + 14, sp.x + 15, jy, sp.x + 29, jy);
+            }
+            if (this.player.x + 10 > sp.x + 8 && this.player.x - 10 < sp.x + sp.w - 8 && this.player.y + 18 > sp.yTop && this.player.y - 18 < sp.yBot) {
+              this.handleHazardHit('برخورد با موج DDoS (۵۰۳)!', 'سیل بسته‌های مزاحم اجازه عبور نداد.');
+              return;
+            }
+          } else {
+            this.ddosGfx.fillRoundedRect(sp.minX, sp.y, sp.maxX - sp.minX, 34, 8);
+            this.ddosGfx.fillStyle(0xf43f5e, 1);
+            for (let k = 0; k < 6; k++) {
+              const jx = sp.minX + ((k * 62 + sp.prog * 290) % Math.max(40, sp.maxX - sp.minX - 18));
+              this.ddosGfx.fillTriangle(jx, sp.y + 17, jx + 16, sp.y + 9, jx + 16, sp.y + 25);
+            }
+            if (this.player.x + 10 > sp.minX && this.player.x - 10 < sp.maxX && Math.abs(this.player.y - (sp.y + 17)) < 26) {
+              this.handleHazardHit('برخورد با موج DDoS (۵۰۳)!', 'موج افقی ۵۰۳ به پیک برخورد کرد.');
+              return;
+            }
+          }
+        } else {
+          sp.state = 'idle';
+        }
+      }
+
+      // Quiet Finish Runway Summary Trigger (Legs 1-5)
+      if (this.def.runwayStartX && !this.runwayShown && this.player.x >= this.def.runwayStartX) {
+        this.runwayShown = true;
+        this.introTimer = 7.5;
+        global.PacketAudio.playCheckpoint();
+        if (this.def.runwaySummary) UI.showIntro(this.def.runwaySummary, 'نتیجه');
+      }
+
+      // Goal Check
+      const g = this.def.goal;
+      if (Math.abs(this.player.x - (g.x + g.w * 0.5)) < g.w * 0.5 + 10 && Math.abs(this.player.y - (g.y + g.h * 0.5)) < g.h * 0.5 + 12) {
+        if (g.requiresNodes && this.activatedNodes < g.requiresNodes) {
+          this.addBubble('need_nodes', g.x + g.w * 0.5, g.y - 28, `ابتدا هر ۳ سپر را روشن کن! (${toFaDigits(this.activatedNodes)} از ۳)`, 'warn', 1.8, 2.2);
+        } else {
+          this.winLeg();
+          return;
+        }
+      }
+
+      for (let i = this.bubbles.length - 1; i >= 0; i--) {
+        this.bubbles[i].ttl -= dt;
+        if (this.bubbles[i].ttl <= 0) this.bubbles.splice(i, 1);
+      }
+      UI.updateHud(this);
+    }
+  }
+
+  /* =====================================================================
+     HTML / CSS RTL UI CONTROLLER
+  ===================================================================== */
+  const UI = {
+    els: {
+      shell: document.getElementById('game-shell'),
+      uiLayer: document.getElementById('ui-layer'),
+      bubblesLayer: document.getElementById('bubbles-layer'),
+      introBanner: document.getElementById('intro-banner'),
+      passport: document.getElementById('hud-passport'),
+      envelope: document.getElementById('hud-envelope'),
+      stamps: document.querySelectorAll('#hud-stamps .stamp-dot'),
+      legName: document.getElementById('hud-leg-name'),
+      bitsWrap: document.getElementById('hud-bits'),
+      bitsVal: document.getElementById('hud-bits-val'),
+      leakWrap: document.getElementById('hud-leak'),
+      leakFill: document.getElementById('hud-leak-fill'),
+      leakVal: document.getElementById('hud-leak-val'),
+      packetsWrap: document.getElementById('hud-packets'),
+      packetsVal: document.getElementById('hud-packets-val'),
+      netWrap: document.getElementById('hud-net'),
+      speedVal: document.getElementById('hud-speed-val'),
+      pingVal: document.getElementById('hud-ping-val'),
+      timerWrap: document.getElementById('hud-timer'),
+      timerVal: document.getElementById('hud-timer-val'),
+      btnDiff: document.getElementById('btn-difficulty'),
+      btnMute: document.getElementById('btn-mute'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnPause: document.getElementById('btn-pause'),
+      btnDash: document.getElementById('btn-dash-action'),
+      btnVpn: document.getElementById('btn-vpn-toggle'),
+      btnProto: document.getElementById('btn-proto-toggle'),
+      touchControls: document.getElementById('touch-controls'),
+      screens: {
+        TITLE: document.getElementById('screen-title'),
+        CODEX: document.getElementById('screen-codex'),
+        MAP: document.getElementById('screen-map'),
+        PAUSE: document.getElementById('screen-pause'),
+        LOSE: document.getElementById('screen-lose'),
+        SUMMARY: document.getElementById('screen-summary'),
+        FINAL: document.getElementById('screen-final'),
+        CROP: document.getElementById('screen-crop')
+      }
+    },
+
+    formatTime(s) {
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    },
+
+    showIntro(line, tag = 'نکته') {
+      this.els.introBanner.innerHTML = `<span class="tip-tag">${tag}</span> <span>${line}</span>`;
+      this.els.introBanner.classList.add('visible');
+    },
+
+    syncScreens() {
+      for (const [key, el] of Object.entries(this.els.screens)) {
+        el.classList.toggle('hidden', App.mode !== key);
+      }
+
+      const inPlay = App.mode === 'PLAY' || App.mode === 'PAUSE';
+      this.els.passport.classList.toggle('hidden', !inPlay);
+      this.els.legName.classList.toggle('hidden', !inPlay);
+      this.els.bitsWrap.classList.toggle('hidden', !inPlay);
+      this.els.timerWrap.classList.toggle('hidden', !inPlay);
+      this.els.btnRestart.classList.toggle('hidden', !inPlay);
+      this.els.btnPause.classList.toggle('hidden', !inPlay);
+      this.els.btnDash.classList.toggle('hidden', !inPlay);
+
+      if (!inPlay) {
+        this.els.leakWrap.classList.add('hidden');
+        this.els.packetsWrap.classList.add('hidden');
+        this.els.netWrap.classList.add('hidden');
+        this.els.btnVpn.classList.add('hidden');
+        this.els.btnProto.classList.add('hidden');
+        this.els.introBanner.classList.remove('visible');
+        this.els.bubblesLayer.innerHTML = '';
+      }
+
+      const wantTouch = App.touchMode === 'on' || (App.touchMode === 'auto' && (App.isTouchDevice || window.innerWidth <= 860));
+      this.els.touchControls.classList.toggle('active', App.mode === 'PLAY' && wantTouch);
+
+      this.updateTopButtons();
+      if (App.mode === 'TITLE') {
+        this.updateTitleBadge();
+        this.renderFacePicker();
+      }
+      if (App.mode === 'MAP') this.renderMap();
+    },
+
+    renderFacePicker() {
+      const row = document.getElementById('face-picker-row');
+      if (!row) return;
+      row.innerHTML = '';
+      const presets = global.PacketFacePresets || [];
+      const currentFace = Storage.data.selectedFace || 'default';
+      presets.forEach((p) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        const hasUploaded = p.id === 'custom' && !!Storage.data.customFaceUrl;
+        chip.className = `face-chip${currentFace === p.id ? ' selected' : ''}${hasUploaded ? ' has-photo' : ''}`;
+        chip.title = p.title || p.label;
+
+        const thumb = document.createElement('canvas');
+        thumb.width = 72;
+        thumb.height = 72;
+        thumb.className = 'face-thumb';
+        global.PacketTextures.renderFaceThumb(thumb, p.id);
+
+        const lbl = document.createElement('span');
+        lbl.textContent = p.label;
+
+        chip.appendChild(thumb);
+        chip.appendChild(lbl);
+
+        if (hasUploaded) {
+          const clr = document.createElement('span');
+          clr.className = 'face-clear-btn';
+          clr.textContent = '×';
+          clr.title = 'حذف عکس سفارشی';
+          clr.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            Storage.data.customFaceUrl = '';
+            Storage.data.selectedFace = 'default';
+            Storage.save();
+            global.PacketTextures.loadFaceImage('custom', '').then(() => {
+              refreshActiveCourierFace();
+              UI.renderFacePicker();
+            });
+          });
+          chip.appendChild(clr);
+        }
+
+        chip.addEventListener('click', () => {
+          global.PacketAudio.unlock();
+          if (p.isUploadSlot && !Storage.data.customFaceUrl && !p.dataUrl && !p.customFile) {
+            const inp = document.getElementById('face-upload-input');
+            if (inp) inp.click();
+            return;
+          }
+          Storage.data.selectedFace = p.id;
+          Storage.save();
+          global.PacketAudio.playSwitch();
+          refreshActiveCourierFace();
+          UI.renderFacePicker();
+        });
+
+        row.appendChild(chip);
+      });
+    },
+
+    updateTopButtons() {
+      const muted = global.PacketAudio.muted;
+      this.els.btnMute.innerHTML = muted ? `${SVG_ICONS.soundOff}<span>صدا: خاموش</span>` : `${SVG_ICONS.soundOn}<span>صدا: روشن</span>`;
+      this.els.btnMute.classList.toggle('muted', muted);
+      const hard = App.difficulty === 'hard';
+      this.els.btnDiff.textContent = hard ? 'سختی: سخت' : 'سختی: عادی';
+      this.els.btnDiff.classList.toggle('hard', hard);
+    },
+
+    updateTitleBadge() {
+      const totalStars = Storage.data.bestStars.reduce((a, b) => a + b, 0);
+      const totalScore = Storage.data.bestScores.reduce((a, b) => a + b, 0);
+      const badge = document.getElementById('title-best-badge');
+      if (totalScore > 0) {
+        badge.textContent = `بهترین: ${totalScore} امتیاز (★ ${totalStars}/18)`;
+      } else {
+        badge.textContent = 'مأموریت آمادهٔ شروع';
+      }
+    },
+
+    renderMap() {
+      const grid = document.getElementById('map-grid');
+      const svg = document.getElementById('map-mesh-svg');
+      grid.innerHTML = '';
+      if (svg) svg.innerHTML = '';
+
+      const coords = [
+        { x: 660, y: 136 },
+        { x: 540, y: 68 },
+        { x: 422, y: 204 },
+        { x: 302, y: 68 },
+        { x: 184, y: 204 },
+        { x: 64,  y: 132 }
+      ];
+
+      if (svg) {
+        const NS = 'http://www.w3.org/2000/svg';
+        // Subtle background mesh links so it evokes a real network topology without clutter
+        [[0, 2], [1, 3], [2, 4], [3, 5]].forEach(([a, b]) => {
+          const p = document.createElementNS(NS, 'path');
+          const ca = coords[a], cb = coords[b];
+          p.setAttribute('class', 'map-mesh-line');
+          p.setAttribute('d', `M ${ca.x} ${ca.y} Q ${(ca.x + cb.x) * 0.5} ${(ca.y + cb.y) * 0.5 + (a % 2 === 0 ? -24 : 24)} ${cb.x} ${cb.y}`);
+          p.setAttribute('stroke', 'rgba(180, 172, 200, 0.14)');
+          p.setAttribute('stroke-width', '1.5');
+          p.setAttribute('stroke-dasharray', '4 6');
+          svg.appendChild(p);
+        });
+
+        for (let i = 0; i < coords.length - 1; i++) {
+          const a = coords[i];
+          const b = coords[i + 1];
+          const mx = (a.x + b.x) * 0.5;
+          const nextLvl = global.PacketLevels[i + 1];
+          const isOpen = (i + 1) <= Storage.data.unlockedIdx;
+
+          const base = document.createElementNS(NS, 'path');
+          base.setAttribute('class', 'map-mesh-line');
+          base.setAttribute('d', `M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`);
+          base.setAttribute('stroke', isOpen ? nextLvl.mapColor : 'rgba(180, 172, 200, 0.20)');
+          base.setAttribute('stroke-opacity', isOpen ? '0.28' : '0.35');
+          base.setAttribute('stroke-width', isOpen ? '4' : '2');
+          svg.appendChild(base);
+
+          if (isOpen) {
+            const flow = document.createElementNS(NS, 'path');
+            flow.setAttribute('class', 'map-mesh-flow');
+            flow.setAttribute('d', `M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`);
+            flow.setAttribute('stroke', nextLvl.mapColor);
+            flow.setAttribute('stroke-opacity', '0.9');
+            svg.appendChild(flow);
+          }
+        }
+      }
+
+      global.PacketLevels.forEach((lvl, idx) => {
+        const unlocked = idx <= Storage.data.unlockedIdx;
+        const stars = Math.max(Storage.data.bestStars[idx], App.sessionStars[idx]);
+        const pos = coords[idx] || { x: 60 + idx * 110, y: 120 };
+        const nodeColor = lvl.mapColor || '#f97316';
+        const node = document.createElement('div');
+        node.className = `leg-node ${unlocked ? 'unlocked' : 'locked'} ${stars > 0 ? 'completed' : ''}`;
+        node.style.setProperty('--node-color', nodeColor);
+        node.style.left = `${pos.x - 54}px`;
+        node.style.top = `${pos.y - 58}px`;
+        node.innerHTML = `
+          ${stars > 0 ? '<span class="leg-done-tick">✓</span>' : ''}
+          <div class="leg-icon-circle">${SVG_ICONS[lvl.iconKey]}</div>
+          <div class="leg-num">لِگ ${toFaDigits(idx + 1)}</div>
+          <div class="leg-title">${lvl.shortTitle}</div>
+          <div class="leg-topic">${lvl.topic}</div>
+          <div class="leg-stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        `;
+        if (unlocked) {
+          node.addEventListener('click', () => {
+            global.PacketAudio.unlock();
+            startLeg(idx);
+          });
+        }
+        grid.appendChild(node);
+      });
+    },
+
+    renderSummary() {
+      const def = global.PacketLevels[App.legIdx];
+      const s = App.lastScore;
+      document.getElementById('summary-title').textContent = `${def.shortTitle} با موفقیت تمام شد!`;
+      document.getElementById('summary-stars').textContent = '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars);
+      document.getElementById('sum-score').textContent = s.total;
+      document.getElementById('sum-bits').textContent = s.bits;
+      document.getElementById('sum-bonus').textContent = `+${s.bonus}`;
+      document.getElementById('sum-time').textContent = s.timeStr;
+      document.getElementById('sum-stamp').textContent = s.stamp;
+      document.getElementById('summary-learn-text').innerHTML = def.learnLines;
+      document.getElementById('summary-learn-card').classList.remove('hidden');
+    },
+
+    renderFinal() {
+      let totalScore = 0;
+      let totalStars = 0;
+      for (let i = 0; i < 6; i++) {
+        totalScore += Math.max(App.sessionScores[i], Storage.data.bestScores[i]);
+        totalStars += Math.max(App.sessionStars[i], Storage.data.bestStars[i]);
+      }
+      document.getElementById('final-score').textContent = totalScore;
+      document.getElementById('final-stars').textContent = `★ ${totalStars}/18`;
+      document.getElementById('final-stamps').innerHTML = global.PacketLevels.map((l) => `<span class="stamp-chip">${l.stampLabel}</span>`).join('');
+      document.getElementById('final-learn-card').classList.remove('hidden');
+      drawCatVictoryScene();
+    },
+
+    updateHud(scene) {
+      if (!scene || (App.mode !== 'PLAY' && App.mode !== 'PAUSE')) return;
+      const def = scene.def;
+      const baseLegTxt = `لِگ ${toFaDigits(scene.legIdx + 1)}: ${def.shortTitle}`;
+      this.els.legName.textContent = def.goal && def.goal.requiresNodes
+        ? `لِگ ۶ • سپر ${toFaDigits(scene.activatedNodes)} از ${toFaDigits(def.goal.requiresNodes)}`
+        : baseLegTxt;
+      this.els.envelope.innerHTML = scene.sealed ? SVG_ICONS.lockClosed : SVG_ICONS.lockOpen;
+      this.els.envelope.classList.toggle('sealed', scene.sealed);
+      this.els.envelope.classList.toggle('vpn', scene.vpnOn);
+
+      this.els.stamps.forEach((dot, idx) => {
+        const earned = App.sessionStars[idx] > 0 || Storage.data.bestStars[idx] > 0;
+        dot.classList.toggle('earned', earned);
+        dot.classList.toggle('current', idx === scene.legIdx && !earned);
+      });
+
+      const bitsCollected = scene.dataBits.filter((b) => b.collected).length;
+      this.els.bitsVal.textContent = `${bitsCollected}/${scene.dataBits.length}`;
+
+      this.els.leakWrap.classList.toggle('hidden', !def.hasLeak);
+      if (def.hasLeak) {
+        const pct = Math.round(scene.leak);
+        this.els.leakFill.style.width = `${pct}%`;
+        this.els.leakVal.textContent = `${pct}%`;
+      }
+
+      const showPkt = !!def.requireOneFollower && (def.followerCount || 0) > 0;
+      this.els.packetsWrap.classList.toggle('hidden', !showPkt);
+      if (showPkt) {
+        const alive = scene.followers.filter((f) => f.alive).length;
+        this.els.packetsVal.textContent = `${alive}/${scene.followers.length}`;
+      }
+
+      const showNet = scene.legIdx === 4;
+      this.els.netWrap.classList.toggle('hidden', !showNet);
+      if (showNet) {
+        const spPct = Math.round(scene.currentMult * 100);
+        this.els.speedVal.textContent = `سرعت: ${toFaDigits(spPct)}٪`;
+        this.els.speedVal.style.color = spPct < 80 ? PALETTE.amber : PALETTE.emerald;
+        this.els.pingVal.textContent = `Ping: ${scene.currentPing}ms`;
+        this.els.pingVal.style.color = scene.currentPing > 100 ? PALETTE.rose : PALETTE.emerald;
+      }
+
+      this.els.timerVal.textContent = this.formatTime(scene.elapsed);
+
+      const dashReady = scene.dashCooldown <= 0;
+      this.els.btnDash.classList.toggle('ready', dashReady);
+      this.els.btnDash.classList.toggle('cooling', !dashReady);
+
+      this.els.btnVpn.classList.toggle('hidden', !def.hasVpn);
+      if (def.hasVpn) {
+        this.els.btnVpn.classList.toggle('active', scene.vpnOn);
+        this.els.btnVpn.firstElementChild.innerHTML = scene.vpnOn
+          ? `${SVG_ICONS.shield}<span>VPN عربی: روشن • ۸۰٪</span>`
+          : `${SVG_ICONS.shield}<span>VPN: خاموش • ۱۰۰٪</span>`;
+      }
+
+      this.els.btnProto.classList.toggle('hidden', !def.hasProto);
+      if (def.hasProto) {
+        const isTcp = scene.protoMode === 'tcp';
+        this.els.btnProto.classList.toggle('tcp', isTcp);
+        this.els.btnProto.classList.toggle('udp', !isTcp);
+        this.els.btnProto.firstElementChild.innerHTML = isTcp
+          ? `${SVG_ICONS.packet}<span>TCP مطمئن • ۸۵٪</span>`
+          : `${SVG_ICONS.bolt}<span>UDP سریع • ۱۱۵٪</span>`;
+      }
+
+      const cam = scene.cameras.main;
+      const vw = cam.worldView;
+      const scaleX = LOGICAL_W / (vw.width || LOGICAL_W);
+      const scaleY = LOGICAL_H / (vw.height || LOGICAL_H);
+      const bLayer = this.els.bubblesLayer;
+      const activeIds = new Set(scene.bubbles.map((b) => b.id));
+      for (const child of Array.from(bLayer.children)) {
+        if (!activeIds.has(child.dataset.bid)) child.remove();
+      }
+      for (const b of scene.bubbles) {
+        const sx = clamp((b.x - vw.x) * scaleX, 95, LOGICAL_W - 95);
+        const sy = clamp((b.y - vw.y) * scaleY, 72, LOGICAL_H - 28);
+        let div = bLayer.querySelector(`[data-bid="${b.id}"]`);
+        if (!div) {
+          div = document.createElement('div');
+          div.dataset.bid = b.id;
+          div.className = `speech-bubble ${b.tone}`;
+          div.textContent = b.text;
+          bLayer.appendChild(div);
+        }
+        div.style.left = `${sx}px`;
+        div.style.top = `${sy}px`;
+        div.style.opacity = Math.min(1, b.ttl * 2);
+      }
+    }
+  };
+
+  function drawCatVictoryScene() {
+    const c = document.getElementById('cat-canvas');
+    if (!c) return;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    x.fillStyle = '#fef3c7';
+    x.strokeStyle = '#f97316';
+    x.lineWidth = 2;
+    x.beginPath(); x.roundRect(16, 38, 36, 24, 5); x.fill(); x.stroke();
+    x.beginPath(); x.moveTo(16, 38); x.lineTo(34, 24); x.lineTo(52, 38); x.stroke();
+
+    x.fillStyle = '#f97316';
+    x.beginPath(); x.ellipse(88, 60, 21, 17, 0, 0, Math.PI * 2); x.fill();
+    x.beginPath(); x.arc(88, 36, 14, 0, Math.PI * 2); x.fill();
+    x.beginPath(); x.moveTo(75, 28); x.lineTo(79, 13); x.lineTo(86, 24); x.moveTo(90, 24); x.lineTo(97, 13); x.lineTo(101, 28); x.fill();
+    x.strokeStyle = '#f97316'; x.lineWidth = 5; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(69, 62); x.quadraticCurveTo(50, 48, 58, 30); x.stroke();
+    x.fillStyle = '#151021'; x.fillRect(82, 33, 3, 3.5); x.fillRect(91, 33, 3, 3.5);
+    x.fillStyle = '#fda4af'; x.fillRect(87, 38, 3, 2.5);
+
+    x.fillStyle = '#a855f7';
+    x.beginPath(); x.moveTo(126, 62); x.lineTo(166, 62); x.lineTo(159, 78); x.lineTo(133, 78); x.closePath(); x.fill();
+    x.fillStyle = '#fbbf24';
+    x.beginPath(); x.arc(146, 60, 13, Math.PI, 0); x.fill();
+  }
+
+  /* =====================================================================
+     LIFECYCLE, DIRECT KEYBOARD LISTENERS & PHASER BOOT
+  ===================================================================== */
+  function startLeg(legIdx) {
+    App.legIdx = legIdx;
+    App.mode = 'PLAY';
+    InputState.clearAll();
+    if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+    window.focus();
+    const g = App.game;
+    if (g.scene.isActive('MenuScene')) g.scene.stop('MenuScene');
+    if (g.scene.isActive('PlayScene')) g.scene.stop('PlayScene');
+    g.scene.start('PlayScene', { legIdx });
+  }
+
+  function showMenuDiorama() {
+    const g = App.game;
+    if (g.scene.isActive('PlayScene')) g.scene.stop('PlayScene');
+    if (!g.scene.isActive('MenuScene')) g.scene.start('MenuScene');
+    App.activePlayScene = null;
+  }
+
+  function handleResize() {
+    const scale = Math.min(window.innerWidth / LOGICAL_W, window.innerHeight / LOGICAL_H);
+    UI.els.shell.style.width = `${Math.floor(LOGICAL_W * scale)}px`;
+    UI.els.shell.style.height = `${Math.floor(LOGICAL_H * scale)}px`;
+    UI.els.uiLayer.style.setProperty('--stage-scale', scale);
+    if (App.mode === 'PLAY') UI.syncScreens();
+  }
+  window.addEventListener('resize', handleResize);
+  handleResize();
+
+  window.addEventListener('keydown', (e) => {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+    }
+    global.PacketAudio.unlock();
+
+    if (!InputState.keys[e.code]) {
+      InputState.keys[e.code] = true;
+      InputState.justPressed[e.code] = true;
+
+      if (e.code === 'KeyM') {
+        global.PacketAudio.setMuted(!global.PacketAudio.muted);
+        Storage.data.muted = global.PacketAudio.muted;
+        Storage.save();
+        UI.updateTopButtons();
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (e.code === 'Escape' && App.mode === 'CROP') {
+          App.mode = 'TITLE';
+          UI.syncScreens();
+          return;
+        }
+        if (App.mode === 'PLAY' && App.activePlayScene) {
+          App.mode = 'PAUSE';
+          App.activePlayScene.physics.pause();
+          UI.syncScreens();
+        } else if (App.mode === 'PAUSE' && App.activePlayScene) {
+          App.mode = 'PLAY';
+          App.activePlayScene.physics.resume();
+          UI.syncScreens();
+        }
+      } else if (e.code === 'KeyR') {
+        if (App.mode === 'PLAY' || App.mode === 'PAUSE' || App.mode === 'LOSE') startLeg(App.legIdx);
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    InputState.keys[e.code] = false;
+    InputState.justReleased[e.code] = true;
+  });
+
+  window.addEventListener('blur', () => {
+    InputState.clearAll();
+  });
+
+  window.addEventListener('touchstart', () => {
+    if (!App.isTouchDevice) {
+      App.isTouchDevice = true;
+      if (App.touchMode === 'auto') UI.syncScreens();
+    }
+  }, { passive: true, once: true });
+
+  function bindTouch(el, field) {
+    const dn = (e) => { e.preventDefault(); global.PacketAudio.unlock(); App.isTouchDevice = true; App.touch[field] = true; el.classList.add('pressed'); };
+    const up = (e) => { e.preventDefault(); App.touch[field] = false; el.classList.remove('pressed'); };
+    el.addEventListener('pointerdown', dn);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+  bindTouch(document.getElementById('touch-left'), 'left');
+  bindTouch(document.getElementById('touch-right'), 'right');
+  bindTouch(document.getElementById('touch-jump'), 'jump');
+  bindTouch(document.getElementById('touch-dash'), 'dash');
+
+  /* =====================================================================
+     LIGHTWEIGHT INTERACTIVE CIRCULAR FACE CROPPER
+  ===================================================================== */
+  const FaceCropper = {
+    canvas: document.getElementById('crop-canvas'),
+    zoomRange: document.getElementById('crop-zoom-range'),
+    zoomVal: document.getElementById('crop-zoom-val'),
+    img: null,
+    baseScale: 1,
+    zoom: 1.25,
+    offX: 0,
+    offY: 0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    CROP_R: 84,
+
+    open(img) {
+      this.img = img;
+      const minSide = Math.max(1, Math.min(img.width, img.height));
+      this.baseScale = (this.CROP_R * 2) / minSide;
+      this.zoom = 1.25;
+      this.offX = 0;
+      this.offY = 0;
+      if (this.zoomRange) this.zoomRange.value = '1.25';
+      if (this.zoomVal) this.zoomVal.textContent = '1.25x';
+      App.mode = 'CROP';
+      UI.syncScreens();
+      this.draw();
+    },
+
+    clampOffset() {
+      if (!this.img) return;
+      const scale = this.baseScale * this.zoom;
+      const maxX = Math.max(24, this.img.width * scale * 0.5);
+      const maxY = Math.max(24, this.img.height * scale * 0.5);
+      this.offX = clamp(this.offX, -maxX, maxX);
+      this.offY = clamp(this.offY, -maxY, maxY);
+    },
+
+    draw() {
+      const c = this.canvas;
+      if (!c || !this.img) return;
+      const ctx = c.getContext('2d');
+      const half = c.width * 0.5;
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#120d1d';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      const scale = this.baseScale * this.zoom;
+      const dw = this.img.width * scale;
+      const dh = this.img.height * scale;
+      ctx.drawImage(this.img, half + this.offX - dw * 0.5, half + this.offY - dh * 0.5, dw, dh);
+
+      // Dark vignette outside circular crop mask
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, c.width, c.height);
+      ctx.arc(half, half, this.CROP_R, 0, Math.PI * 2, true);
+      ctx.fillStyle = 'rgba(10, 7, 18, 0.72)';
+      ctx.fill('evenodd');
+      ctx.restore();
+
+      // Subtle center guide + crisp orange ring
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(half - 10, half); ctx.lineTo(half + 10, half);
+      ctx.moveTo(half, half - 10); ctx.lineTo(half, half + 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(half, half, this.CROP_R, 0, Math.PI * 2);
+      ctx.stroke();
+    },
+
+    confirm() {
+      if (!this.img) return;
+      const out = document.createElement('canvas');
+      out.width = 128;
+      out.height = 128;
+      const cx = out.getContext('2d');
+      const factor = 64 / this.CROP_R;
+      const outScale = this.baseScale * this.zoom * factor;
+      const dw = this.img.width * outScale;
+      const dh = this.img.height * outScale;
+      cx.fillStyle = '#1c152d';
+      cx.fillRect(0, 0, 128, 128);
+      cx.drawImage(this.img, 64 + this.offX * factor - dw * 0.5, 64 + this.offY * factor - dh * 0.5, dw, dh);
+
+      const dataUrl = out.toDataURL('image/webp', 0.90);
+      Storage.data.customFaceUrl = dataUrl;
+      Storage.data.selectedFace = 'custom';
+      Storage.save();
+      this.img = null;
+      App.mode = 'TITLE';
+      UI.syncScreens();
+
+      global.PacketTextures.loadFaceImage('custom', dataUrl).then(() => {
+        global.PacketAudio.playLock();
+        refreshActiveCourierFace();
+        UI.renderFacePicker();
+      });
+    },
+
+    cancel() {
+      this.img = null;
+      App.mode = 'TITLE';
+      UI.syncScreens();
+    }
+  };
+
+  if (FaceCropper.canvas) {
+    FaceCropper.canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      FaceCropper.dragging = true;
+      FaceCropper.lastX = e.clientX;
+      FaceCropper.lastY = e.clientY;
+      if (FaceCropper.canvas.setPointerCapture) FaceCropper.canvas.setPointerCapture(e.pointerId);
+    });
+    FaceCropper.canvas.addEventListener('pointermove', (e) => {
+      if (!FaceCropper.dragging) return;
+      const rect = FaceCropper.canvas.getBoundingClientRect();
+      const ratio = rect.width > 0 ? FaceCropper.canvas.width / rect.width : 1;
+      FaceCropper.offX += (e.clientX - FaceCropper.lastX) * ratio;
+      FaceCropper.offY += (e.clientY - FaceCropper.lastY) * ratio;
+      FaceCropper.lastX = e.clientX;
+      FaceCropper.lastY = e.clientY;
+      FaceCropper.clampOffset();
+      FaceCropper.draw();
+    });
+    const endDrag = () => { FaceCropper.dragging = false; };
+    FaceCropper.canvas.addEventListener('pointerup', endDrag);
+    FaceCropper.canvas.addEventListener('pointercancel', endDrag);
+    FaceCropper.canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const next = clamp(FaceCropper.zoom + (e.deltaY < 0 ? 0.12 : -0.12), 1, 3.5);
+      FaceCropper.zoom = next;
+      if (FaceCropper.zoomRange) FaceCropper.zoomRange.value = String(next);
+      if (FaceCropper.zoomVal) FaceCropper.zoomVal.textContent = `${next.toFixed(2)}x`;
+      FaceCropper.clampOffset();
+      FaceCropper.draw();
+    }, { passive: false });
+  }
+
+  if (FaceCropper.zoomRange) {
+    FaceCropper.zoomRange.addEventListener('input', (e) => {
+      FaceCropper.zoom = parseFloat(e.target.value) || 1;
+      if (FaceCropper.zoomVal) FaceCropper.zoomVal.textContent = `${FaceCropper.zoom.toFixed(2)}x`;
+      FaceCropper.clampOffset();
+      FaceCropper.draw();
+    });
+  }
+
+  document.getElementById('btn-crop-confirm').addEventListener('click', () => {
+    global.PacketAudio.unlock();
+    FaceCropper.confirm();
+  });
+  document.getElementById('btn-crop-cancel').addEventListener('click', () => FaceCropper.cancel());
+
+  const faceUploadInput = document.getElementById('face-upload-input');
+  if (faceUploadInput) {
+    faceUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => FaceCropper.open(img);
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+  }
+
+  document.getElementById('btn-start-game').addEventListener('click', () => { global.PacketAudio.unlock(); startLeg(0); });
+  document.getElementById('btn-open-map').addEventListener('click', () => { global.PacketAudio.unlock(); App.mode = 'MAP'; UI.syncScreens(); });
+  document.getElementById('btn-open-codex').addEventListener('click', () => { global.PacketAudio.unlock(); App.mode = 'CODEX'; UI.syncScreens(); });
+  document.getElementById('btn-codex-back').addEventListener('click', () => { App.mode = 'TITLE'; UI.syncScreens(); });
+  document.getElementById('btn-toggle-touch').addEventListener('click', (e) => {
+    const order = ['auto', 'on', 'off'];
+    const next = order[(order.indexOf(App.touchMode) + 1) % order.length];
+    App.touchMode = next;
+    const labels = { auto: 'خودکار', on: 'روشن', off: 'خاموش' };
+    e.currentTarget.textContent = `لمسی: ${labels[next]}`;
+    UI.syncScreens();
+  });
+
+  document.getElementById('btn-map-play-next').addEventListener('click', () => { global.PacketAudio.unlock(); startLeg(Storage.data.unlockedIdx); });
+  document.getElementById('btn-unlock-all').addEventListener('click', () => { Storage.data.unlockedIdx = 5; Storage.save(); UI.renderMap(); });
+  document.getElementById('btn-map-back').addEventListener('click', () => { App.mode = 'TITLE'; showMenuDiorama(); UI.syncScreens(); });
+
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    global.PacketAudio.unlock();
+    global.PacketAudio.setMuted(!global.PacketAudio.muted);
+    Storage.data.muted = global.PacketAudio.muted;
+    Storage.save();
+    UI.updateTopButtons();
+    e.currentTarget.blur();
+  });
+
+  document.getElementById('btn-difficulty').addEventListener('click', (e) => {
+    App.difficulty = App.difficulty === 'normal' ? 'hard' : 'normal';
+    Storage.data.difficulty = App.difficulty;
+    Storage.save();
+    UI.updateTopButtons();
+    e.currentTarget.blur();
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', (e) => { global.PacketAudio.unlock(); e.currentTarget.blur(); startLeg(App.legIdx); });
+  document.getElementById('btn-pause').addEventListener('click', (e) => {
+    if (App.mode === 'PLAY' && App.activePlayScene) {
+      App.mode = 'PAUSE';
+      App.activePlayScene.physics.pause();
+      UI.syncScreens();
+    } else if (App.mode === 'PAUSE' && App.activePlayScene) {
+      App.mode = 'PLAY';
+      App.activePlayScene.physics.resume();
+      UI.syncScreens();
+    }
+    e.currentTarget.blur();
+  });
+
+  document.getElementById('btn-resume').addEventListener('click', () => {
+    if (App.activePlayScene) { App.mode = 'PLAY'; App.activePlayScene.physics.resume(); UI.syncScreens(); }
+  });
+  document.getElementById('btn-pause-restart').addEventListener('click', () => startLeg(App.legIdx));
+  document.getElementById('btn-pause-map').addEventListener('click', () => { App.mode = 'MAP'; showMenuDiorama(); UI.syncScreens(); });
+  document.getElementById('btn-lose-retry').addEventListener('click', () => startLeg(App.legIdx));
+  document.getElementById('btn-lose-map').addEventListener('click', () => { App.mode = 'MAP'; showMenuDiorama(); UI.syncScreens(); });
+  document.getElementById('btn-next-leg').addEventListener('click', () => { if (App.legIdx < 5) startLeg(App.legIdx + 1); });
+  document.getElementById('btn-replay-leg').addEventListener('click', () => startLeg(App.legIdx));
+  document.getElementById('btn-summary-map').addEventListener('click', () => { App.mode = 'MAP'; showMenuDiorama(); UI.syncScreens(); });
+  document.getElementById('btn-skip-learn').addEventListener('click', () => document.getElementById('summary-learn-card').classList.add('hidden'));
+  document.getElementById('btn-skip-final-learn').addEventListener('click', () => document.getElementById('final-learn-card').classList.add('hidden'));
+  document.getElementById('btn-final-replay').addEventListener('click', () => startLeg(0));
+  document.getElementById('btn-final-map').addEventListener('click', () => { App.mode = 'MAP'; showMenuDiorama(); UI.syncScreens(); });
+
+  document.getElementById('btn-dash-action').addEventListener('click', (e) => { global.PacketAudio.unlock(); if (App.activePlayScene) App.activePlayScene.triggerDash(); e.currentTarget.blur(); });
+  document.getElementById('btn-vpn-toggle').addEventListener('click', (e) => { global.PacketAudio.unlock(); if (App.activePlayScene) App.activePlayScene.toggleVpn(); e.currentTarget.blur(); });
+  document.getElementById('btn-proto-toggle').addEventListener('click', (e) => { global.PacketAudio.unlock(); if (App.activePlayScene) App.activePlayScene.toggleProto(); e.currentTarget.blur(); });
+
+  function bootPhaser() {
+    App.game = new Phaser.Game({
+      type: Phaser.AUTO,
+      width: LOGICAL_W * 2,
+      height: LOGICAL_H * 2,
+      parent: 'phaser-mount',
+      backgroundColor: '#151021',
+      render: { antialias: true, pixelArt: false, roundPixels: false },
+      scale: { mode: Phaser.Scale.NONE },
+      physics: {
+        default: 'arcade',
+        arcade: { gravity: { y: 2000 }, debug: false }
+      },
+      scene: [BootScene, MenuScene, PlayScene]
+    });
+    UI.syncScreens();
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(bootPhaser);
+  } else {
+    bootPhaser();
+  }
+})(window);
