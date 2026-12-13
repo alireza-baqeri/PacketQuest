@@ -93,6 +93,10 @@
 
       <!-- Contextual Ability Deck -->
       <div id="context-action-bar">
+        <button class="action-toggle-btn hidden" id="btn-guide-hint" title="نمایش راهنماها به‌مدت ۵ ثانیه (I)">
+          <span>💡 راهنما</span>
+          <span class="keycap ltr">I</span>
+        </button>
         <button class="action-toggle-btn dash ready hidden" id="btn-dash-action">
           <span>⚡ جهش</span>
           <span class="keycap ltr">Shift</span>
@@ -126,19 +130,18 @@
             <div class="brand-badge">
               <img src="assets/logo.jpg" alt="لوگوی PacketQuest" class="brand-logo-img" />
             </div>
-            <div>
+            <div class="brand-text">
               <h1 class="game-logo">مسیر بسته</h1>
-              <div class="logo-sub"><span class="ltr" style="color: var(--primary-bright); font-weight: 900;">PacketQuest</span> • مأموریت پیکِ شبکه</div>
+              <div class="logo-sub">
+                <span class="brand-tag ltr">PacketQuest</span>
+                <span>مأموریت پیکِ شبکه</span>
+              </div>
             </div>
           </div>
 
-          <p class="title-desc">
-            بستهٔ حیاتیِ بازیابی شبکه را از میان شنودگرها، DNS، تونل VPN، پل‌های شکننده، پینگ بالا و طوفان DDoS عبور بده و سرور را نجات بده.
-          </p>
-
           <div class="face-picker-block">
             <div class="face-picker-head">
-              <span>چهرهٔ مأمور</span>
+              <span>انتخاب مأمور</span>
               <label class="face-upload-link" for="face-upload-input" title="انتخاب عکس دلخواه از سیستم">+ عکس دلخواه</label>
               <input type="file" id="face-upload-input" accept="image/*" hidden />
             </div>
@@ -146,8 +149,9 @@
           </div>
 
           <div class="menu-stack">
-            <button class="btn-primary" id="btn-start-game" style="width: 100%; font-size: 15px; padding: 13px;">
-              شروع مأموریت
+            <button class="btn-primary menu-start-btn" id="btn-start-game">
+              <span>شروع مأموریت</span>
+              <span aria-hidden="true">◀</span>
             </button>
             <div class="menu-sub-actions">
               <button class="btn-secondary" id="btn-open-map">نقشه مراحل</button>
@@ -228,6 +232,12 @@
           <img src="assets/logo.jpg" alt="PacketQuest" class="pause-logo-img" />
           <h2 style="margin: 0 0 8px; color: var(--amber);">توقف موقت</h2>
           <p class="subtitle">مرسوله در صف بافر منتظر ادامه است.</p>
+          <div class="pause-volume-box" id="hud-music-ctrl">
+            <span class="music-ico">♫</span>
+            <span>صدای آهنگ پس‌زمینه:</span>
+            <input type="range" id="music-volume-slider" min="0" max="100" step="1" value="45" aria-label="صدای آهنگ پس‌زمینه" />
+            <span id="music-volume-val" class="ltr">45%</span>
+          </div>
           <div class="btn-row">
             <button class="btn-primary" id="btn-resume">ادامه بازی</button>
             <button class="btn-secondary" id="btn-pause-restart">شروع مجدد لِگ</button>
@@ -333,11 +343,11 @@
         </div>
       </div>
 
-      <!-- SIMPLE CIRCULAR FACE CROPPER MODAL -->
+      <!-- SIMPLE VERTICAL-OVAL FACE CROPPER MODAL -->
       <div class="overlay-screen hidden" id="screen-crop">
         <div class="panel-card" style="max-width: 390px; padding: 18px 22px;">
           <h3 style="margin: 0 0 4px; color: var(--amber); font-size: 16px;">برش تصویر سر برای کاراکتر</h3>
-          <p class="subtitle" style="margin-bottom: 10px; font-size: 11.5px;">عکس را با ماوس یا لمس بکش و زوم کن تا صورت داخل دایره بیفتد:</p>
+          <p class="subtitle" style="margin-bottom: 10px; font-size: 11.5px;">عکس را با ماوس یا لمس بکش و زوم کن تا صورت داخل بیضی عمودی بیفتد:</p>
           <div class="crop-stage-wrap">
             <canvas id="crop-canvas" width="210" height="210"></canvas>
           </div>

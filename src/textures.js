@@ -49,7 +49,7 @@
   }
 
   /* =====================================================================
-     SHARED PORTRAIT RENDERER (Used on BOTH Courier Sprite & Title Thumbnails)
+     SHARED PORTRAIT RENDERER (Vertical Oval Crop + Transparent Cutout Heads)
   ===================================================================== */
   function drawProceduralFace(ctx, cx, cy, r, faceId, isArab = false) {
     const s = r / 24.5;
@@ -59,22 +59,43 @@
 
     if (faceImages[faceId]) {
       const img = faceImages[faceId];
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, 24.5, 0, Math.PI * 2);
-      ctx.clip();
-      const iw = img.naturalWidth || img.width || 64;
-      const ih = img.naturalHeight || img.height || 64;
-      const side = Math.min(iw, ih);
-      const sx = (iw - side) * 0.5;
-      const sy = (ih - side) * 0.42;
-      ctx.drawImage(img, sx, sy, side, side, -25.5, -25.5, 51, 51);
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, 24.5, 0, Math.PI * 2);
-      ctx.stroke();
+      if (faceId === 'custom') {
+        // User-uploaded portrait cropped as a vertical oval (tall axis vertical)
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, -1, 21.5, 28, 0, 0, Math.PI * 2);
+        ctx.clip();
+        const iw = img.naturalWidth || img.width || 128;
+        const ih = img.naturalHeight || img.height || 172;
+        const targetRatio = 43 / 56;
+        let sx = 0, sy = 0, sw = iw, sh = ih;
+        if (iw / ih > targetRatio) {
+          sw = ih * targetRatio;
+          sx = (iw - sw) * 0.5;
+        } else {
+          sh = iw / targetRatio;
+          sy = (ih - sh) * 0.45;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, -22, -29.5, 44, 57);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, -1, 21.5, 28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Isolated transparent portrait bust matching natural 3/4 silhouette
+        ctx.save();
+        if (isArab) {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 20.5, 25.5, 0, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(img, -23, -27, 46, 55);
+        } else {
+          ctx.drawImage(img, -27.5, -34, 55, 66);
+        }
+        ctx.restore();
+      }
       ctx.restore();
       return;
     }
@@ -268,9 +289,73 @@
     ctx.restore();
   }
 
+  const OUTFIT_STYLES = {
+    default: {
+      kind: 'blazer',
+      top: '#fb923c', mid: '#f97316', bot: '#c2410c', stroke: '#7c2d12',
+      sleeve: '#fb923c', backArm: '#c2410c', lapel: '#1e1b2e',
+      tie: '#be123c', badge: '#fbbf24', stripe: '#f97316', satchel: true
+    },
+    snowden: {
+      kind: 'suit_id',
+      top: '#3b82f6', mid: '#2563eb', bot: '#1e3a8a', stroke: '#172554',
+      sleeve: '#2563eb', backArm: '#1e3a8a', lapel: '#0f172a',
+      tie: '#991b1b', badge: '#e2e8f0', stripe: '#60a5fa', satchel: false
+    },
+    elliot: {
+      kind: 'hoodie',
+      top: '#27272a', mid: '#18181b', bot: '#09090b', stroke: '#3f3f46',
+      sleeve: '#27272a', backArm: '#18181b', lapel: '#18181b',
+      tie: '#10b981', badge: '#34d399', stripe: '#10b981', satchel: false
+    },
+    anonymous: {
+      kind: 'cloak',
+      top: '#5b21b6', mid: '#3b0764', bot: '#1e1b4b', stroke: '#a855f7',
+      sleeve: '#4c1d95', backArm: '#2e1065', lapel: '#1e1b4b',
+      tie: '#fbbf24', badge: '#f59e0b', stripe: '#c084fc', satchel: false
+    },
+    elon: {
+      kind: 'bomber',
+      top: '#334155', mid: '#1e293b', bot: '#0f172a', stroke: '#64748b',
+      sleeve: '#334155', backArm: '#1e293b', lapel: '#0f172a',
+      tie: '#e11d48', badge: '#f8fafc', stripe: '#fb7185', satchel: false
+    },
+    jensen: {
+      kind: 'leather',
+      top: '#27272a', mid: '#18181b', bot: '#09090b', stroke: '#52525b',
+      sleeve: '#18181b', backArm: '#09090b', lapel: '#18181b',
+      tie: '#4ade80', badge: '#4ade80', stripe: '#22c55e', satchel: false
+    },
+    custom: {
+      kind: 'blazer',
+      top: '#f59e0b', mid: '#d97706', bot: '#92400e', stroke: '#78350f',
+      sleeve: '#f59e0b', backArm: '#b45309', lapel: '#134e4a',
+      tie: '#0d9488', badge: '#fef3c7', stripe: '#fbbf24', satchel: true
+    }
+  };
+
+  function getOutfitConfig(faceId, variant) {
+    const base = OUTFIT_STYLES[faceId] || OUTFIT_STYLES.default;
+    if (variant === 'https') {
+      return {
+        ...base,
+        top: '#10b981', mid: '#059669', bot: '#065f46', stroke: '#064e3b',
+        sleeve: '#10b981', backArm: '#047857', tie: '#fbbf24', badge: '#34d399', stripe: '#34d399'
+      };
+    }
+    if (variant === 'crown') {
+      return {
+        ...base,
+        top: '#a855f7', mid: '#7e22ce', bot: '#581c87', stroke: '#3b0764',
+        sleeve: '#a855f7', backArm: '#7e22ce', stripe: '#e879f9'
+      };
+    }
+    return base;
+  }
+
   /* =====================================================================
      3X SUPERSAMPLED COURIER (144x192 -> displayed @ 0.36 = 52x69 world px)
-     Redesigned Outfits (Classic Trench / Encrypted Emerald / Crown) + Iconic Arab VPN!
+     Unique Character Outfits + Bright White Trousers + Arab VPN Mode!
   ===================================================================== */
   function drawCourier3x(ctx, w, h, variant, pose, faceId) {
     const cx = w * 0.5;
@@ -278,13 +363,14 @@
 
     const phaseMap = {
       idle:  { leg: 0,   arm: 0,   bob: 0,  tilt: 0 },
-      walk0: { leg: 15,  arm: -12, bob: -3, tilt: 0.04 },
-      walk1: { leg: 5,   arm: -4,  bob: 1,  tilt: 0.02 },
-      walk2: { leg: -15, arm: 12,  bob: -3, tilt: 0.04 },
-      walk3: { leg: -5,  arm: 4,   bob: 1,  tilt: 0.02 },
-      jump:  { leg: 11,  arm: -16, bob: -6, tilt: 0.06 }
+      walk0: { leg: 17,  arm: -13, bob: -3, tilt: 0.045 },
+      walk1: { leg: 6,   arm: -4,  bob: 1,  tilt: 0.02 },
+      walk2: { leg: -17, arm: 13,  bob: -3, tilt: 0.045 },
+      walk3: { leg: -6,  arm: 4,   bob: 1,  tilt: 0.02 },
+      jump:  { leg: 12,  arm: -16, bob: -6, tilt: 0.06 }
     };
     const m = phaseMap[pose] || phaseMap.idle;
+    const outfit = getOutfitConfig(faceId, variant);
 
     ctx.save();
     ctx.translate(cx, by);
@@ -417,42 +503,57 @@
       }
 
       // Back Arm
-      ctx.fillStyle = isHttps ? '#047857' : isCrown ? '#7e22ce' : '#c2410c';
+      ctx.fillStyle = outfit.backArm;
       roundRectPath(ctx, -25 - m.arm * 0.65, -94 + m.bob, 12, 36, 6);
       ctx.fill();
 
-      // Tailored Dark Trousers + Trim Sneakers
-      ctx.fillStyle = '#1e1b2e';
-      roundRectPath(ctx, -16 + m.leg, -46, 13.5, 38, 6);
+      // HIGH-CONTRAST WHITE / LIGHT TROUSERS (Back leg slightly shaded cool silver, Front leg crisp bright white!)
+      // Back Leg
+      ctx.fillStyle = '#cbd5e1';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.8;
+      roundRectPath(ctx, -16 + m.leg, -47, 13.5, 39, 6);
       ctx.fill();
-      roundRectPath(ctx, 3 - m.leg, -46, 13.5, 38, 6);
-      ctx.fill();
+      ctx.stroke();
 
-      // Modern Courier Boots / Sneakers
+      // Back Shoe
+      ctx.fillStyle = '#1e293b';
+      roundRectPath(ctx, -18 + m.leg, -14, 21, 13, 6);
+      ctx.fill();
+      ctx.fillStyle = outfit.stripe;
+      ctx.fillRect(-16 + m.leg, -5, 18, 3.2);
+
+      // Front Leg (Bright Pure White for unmistakable running leg visibility)
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.0;
+      roundRectPath(ctx, 2 - m.leg, -47, 14, 39, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle trouser crease highlight
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(9 - m.leg, -42);
+      ctx.lineTo(9 - m.leg, -16);
+      ctx.stroke();
+
+      // Front Shoe
       ctx.fillStyle = '#0f172a';
-      roundRectPath(ctx, -18 + m.leg, -14, 22, 13, 6);
+      roundRectPath(ctx, 1 - m.leg, -14, 22, 13, 6);
       ctx.fill();
-      roundRectPath(ctx, 2 - m.leg, -14, 22, 13, 6);
-      ctx.fill();
-      ctx.fillStyle = isHttps ? '#34d399' : '#f97316';
-      ctx.fillRect(-16 + m.leg, -5, 19, 3.2);
-      ctx.fillRect(4 - m.leg, -5, 19, 3.2);
+      ctx.fillStyle = outfit.stripe;
+      ctx.fillRect(3 - m.leg, -5, 19, 3.4);
 
-      // REDESIGNED TAILORED CYBER-POSTAL BLAZER / TRENCH
+      // TAILORED UNIQUE CHARACTER TORSO / JACKET
       const coatGrad = ctx.createLinearGradient(-24, -104 + m.bob, 24, -36 + m.bob);
-      if (isHttps) {
-        coatGrad.addColorStop(0, '#10b981');
-        coatGrad.addColorStop(1, '#065f46');
-      } else if (isCrown) {
-        coatGrad.addColorStop(0, '#a855f7');
-        coatGrad.addColorStop(1, '#581c87');
-      } else {
-        coatGrad.addColorStop(0, '#fb923c');
-        coatGrad.addColorStop(0.55, '#f97316');
-        coatGrad.addColorStop(1, '#c2410c');
-      }
+      coatGrad.addColorStop(0, outfit.top);
+      coatGrad.addColorStop(0.55, outfit.mid);
+      coatGrad.addColorStop(1, outfit.bot);
+
       ctx.fillStyle = coatGrad;
-      ctx.strokeStyle = isHttps ? '#064e3b' : isCrown ? '#3b0764' : '#7c2d12';
+      ctx.strokeStyle = outfit.stroke;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-22, -102 + m.bob);
@@ -464,62 +565,169 @@
       ctx.fill();
       ctx.stroke();
 
-      // Dark Navy Lapels & Crisp Shirt V
-      ctx.fillStyle = '#1e1b2e';
-      ctx.beginPath();
-      ctx.moveTo(-14, -102 + m.bob);
-      ctx.lineTo(-4, -74 + m.bob);
-      ctx.lineTo(-18, -76 + m.bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(15, -102 + m.bob);
-      ctx.lineTo(5, -74 + m.bob);
-      ctx.lineTo(19, -76 + m.bob);
-      ctx.closePath();
-      ctx.fill();
+      if (outfit.kind === 'hoodie') {
+        // Elliot: Zip-up Hoodie + Resting Hood Collar + Minimal Terminal Badge
+        ctx.fillStyle = '#18181b';
+        ctx.strokeStyle = '#52525b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, -102 + m.bob, 23, 0, Math.PI, true);
+        ctx.fill();
+        ctx.stroke();
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(-10, -102 + m.bob);
-      ctx.lineTo(11, -102 + m.bob);
-      ctx.lineTo(1, -76 + m.bob);
-      ctx.closePath();
-      ctx.fill();
+        // Center silver zipper & hoodie strings
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(1, -101 + m.bob);
+        ctx.lineTo(1, -39 + m.bob);
+        ctx.stroke();
 
-      // Stylish Tie + Gold Tie-Clip
-      const tieTilt = pose === 'idle' ? 0 : -6;
-      ctx.fillStyle = isHttps ? '#fbbf24' : '#be123c';
-      ctx.beginPath();
-      ctx.moveTo(-2, -96 + m.bob);
-      ctx.lineTo(4, -96 + m.bob);
-      ctx.lineTo(5.5 + tieTilt, -58 + m.bob);
-      ctx.lineTo(1 + tieTilt, -51 + m.bob);
-      ctx.lineTo(-3.5 + tieTilt, -58 + m.bob);
-      ctx.closePath();
-      ctx.fill();
+        ctx.strokeStyle = '#e4e4e7';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-5, -100 + m.bob); ctx.lineTo(-6, -80 + m.bob);
+        ctx.moveTo(7, -100 + m.bob); ctx.lineTo(8, -80 + m.bob);
+        ctx.stroke();
 
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(-1.5 + tieTilt * 0.4, -79 + m.bob, 6, 2.5);
-
-      // Diagonal Messenger Satchel Strap + Postal Crest Badge
-      ctx.strokeStyle = '#18181b';
-      ctx.lineWidth = 6.5;
-      ctx.beginPath();
-      ctx.moveTo(-20, -99 + m.bob);
-      ctx.lineTo(19, -46 + m.bob);
-      ctx.stroke();
-
-      ctx.fillStyle = isHttps ? '#34d399' : '#fbbf24';
-      roundRectPath(ctx, -18, -73 + m.bob, 10, 7, 3);
-      ctx.fill();
-
-      // Elliot hoodie collar accent if Elliot is selected
-      if (faceId === 'elliot') {
+        // Neon terminal crest
+        ctx.fillStyle = outfit.badge;
+        roundRectPath(ctx, -16, -78 + m.bob, 10, 7, 2.5);
+        ctx.fill();
+      } else if (outfit.kind === 'leather') {
+        // Jensen Huang: Black Leather Moto Jacket + Asymmetric Silver Zipper + Neon Green Strip
         ctx.fillStyle = '#18181b';
         ctx.beginPath();
-        ctx.arc(0, -104 + m.bob, 24, 0, Math.PI, true);
+        ctx.moveTo(-16, -102 + m.bob);
+        ctx.lineTo(-2, -78 + m.bob);
+        ctx.lineTo(-19, -76 + m.bob);
+        ctx.closePath();
         ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(17, -102 + m.bob);
+        ctx.lineTo(5, -78 + m.bob);
+        ctx.lineTo(20, -76 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp dark tee V-neck + leather sheen + diagonal silver zip
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(-9, -102 + m.bob);
+        ctx.lineTo(10, -102 + m.bob);
+        ctx.lineTo(1, -80 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-4, -99 + m.bob);
+        ctx.lineTo(14, -42 + m.bob);
+        ctx.stroke();
+
+        // Signature bright GPU-green chest badge & pocket trim
+        ctx.fillStyle = outfit.badge;
+        roundRectPath(ctx, -17, -71 + m.bob, 11, 5, 2.5);
+        ctx.fill();
+      } else if (outfit.kind === 'bomber') {
+        // Elon Musk: Space-Tech Aero Jacket + White Chest Stripes + Orbital Badge
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-21, -76 + m.bob, 42, 4.5);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-21, -69 + m.bob, 42, 2.5);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(1, -102 + m.bob);
+        ctx.lineTo(1, -39 + m.bob);
+        ctx.stroke();
+
+        // Mission Delta Emblem
+        ctx.fillStyle = outfit.tie;
+        ctx.beginPath();
+        ctx.moveTo(-12, -88 + m.bob);
+        ctx.lineTo(-5, -80 + m.bob);
+        ctx.lineTo(-19, -80 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+      } else if (outfit.kind === 'cloak') {
+        // Anonymous: Cyber Cloak-Trench + Luminous Violet Trim & Gold Clasp
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-18, -101 + m.bob);
+        ctx.lineTo(0, -64 + m.bob);
+        ctx.lineTo(18, -101 + m.bob);
+        ctx.stroke();
+
+        ctx.fillStyle = '#110b22';
+        ctx.beginPath();
+        ctx.moveTo(-13, -102 + m.bob);
+        ctx.lineTo(13, -102 + m.bob);
+        ctx.lineTo(0, -68 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = outfit.badge;
+        ctx.beginPath();
+        ctx.arc(0, -78 + m.bob, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Classic Courier Blazer / Snowden Formal Suit + Shirt + Tie
+        ctx.fillStyle = outfit.lapel;
+        ctx.beginPath();
+        ctx.moveTo(-14, -102 + m.bob);
+        ctx.lineTo(-4, -74 + m.bob);
+        ctx.lineTo(-18, -76 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(15, -102 + m.bob);
+        ctx.lineTo(5, -74 + m.bob);
+        ctx.lineTo(19, -76 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(-10, -102 + m.bob);
+        ctx.lineTo(11, -102 + m.bob);
+        ctx.lineTo(1, -76 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+
+        const tieTilt = pose === 'idle' ? 0 : -6;
+        ctx.fillStyle = outfit.tie;
+        ctx.beginPath();
+        ctx.moveTo(-2, -96 + m.bob);
+        ctx.lineTo(4, -96 + m.bob);
+        ctx.lineTo(5.5 + tieTilt, -58 + m.bob);
+        ctx.lineTo(1 + tieTilt, -51 + m.bob);
+        ctx.lineTo(-3.5 + tieTilt, -58 + m.bob);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-1.5 + tieTilt * 0.4, -79 + m.bob, 6, 2.5);
+
+        if (outfit.satchel) {
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 6.2;
+          ctx.beginPath();
+          ctx.moveTo(-20, -99 + m.bob);
+          ctx.lineTo(19, -46 + m.bob);
+          ctx.stroke();
+        }
+        // Postal Crest or Snowden Security ID Pass
+        ctx.fillStyle = outfit.badge;
+        roundRectPath(ctx, -18, -73 + m.bob, 10, 7.5, 2.5);
+        ctx.fill();
+        if (outfit.kind === 'suit_id') {
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-18, -73 + m.bob, 10, 2.3);
+        }
       }
 
       // Draw Chosen Face Portrait
@@ -547,7 +755,7 @@
     const ex = 13 + m.arm * 0.35;
     const ey = -84 + m.bob;
 
-    ctx.fillStyle = variant === 'arab' ? '#f8fafc' : variant === 'https' ? '#10b981' : variant === 'crown' ? '#a855f7' : '#fb923c';
+    ctx.fillStyle = variant === 'arab' ? '#f8fafc' : outfit.sleeve;
     roundRectPath(ctx, 5, -93 + m.bob, 18, 16, 7);
     ctx.fill();
 
@@ -603,9 +811,9 @@
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#1c152d';
     ctx.beginPath();
-    ctx.arc(w * 0.5, h * 0.5, w * 0.48, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.5, h * 0.5, w * 0.45, h * 0.47, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawProceduralFace(ctx, w * 0.5, h * 0.54, w * 0.40, faceId, false);
+    drawProceduralFace(ctx, w * 0.5, h * 0.53, w * 0.40, faceId, false);
   }
 
   function generateAllTextures(scene, initialFaceId = 'default') {

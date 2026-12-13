@@ -363,6 +363,7 @@
       pingZones: [
         { x: 900, w: 1980, pingMs: 480 }
       ],
+      expressLane: { x: 2395, y: 442, w: 410, h: 68, triggerX: 2380, maxY: 510 },
       lagDrones: [
         { id: 'ld1', x: 1020, y: 618, w: 42, h: 42, minX: 940, maxX: 1140, speed: 150, dir: 1 },
         { id: 'ld2', x: 1400, y: 618, w: 42, h: 42, minX: 1260, maxX: 1560, speed: 165, dir: -1 },
@@ -392,7 +393,7 @@
     },
 
     /* =====================================================================
-       LEG 6: DDOS SERVER CITADEL (SPACIOUS 3600PX, CLEAR 3-DEFENSE SHIELDS)
+       LEG 6: SPACIOUS 5050PX DDOS SERVER CITADEL (LONG ENTRY + 3-WING FLOW)
     ===================================================================== */
     {
       id: 5,
@@ -403,82 +404,117 @@
       iconKey: 'server',
       zone: 'ddos',
       mapColor: P.pink,
-      width: 3600,
+      width: 5050,
       height: 900,
-      introLine: 'طوفان درخواست‌های جعلی (DDoS) سرور مرکزی را ۵۰۳ کرده! ۳ سپر دفاعی چپ (پالایش)، بالا (کنترل ۴۰۳ با VPN) و راست (توزیع بار) را روشن کن.',
+      introLine: 'طوفان درخواست‌های جعلی (DDoS) سرور مرکزی را ۵۰۳ کرده! در مسیر روبه‌رو ۳ سپر پالایش، کنترل ۴۰۳ (با VPN) و پخش بار را فعال کن.',
       learnLines: 'در حملهٔ <b>DDoS</b> هزاران درخواست تقلبی سرور را <b>۵۰۳</b> می‌کنند؛ با ترکیب رمزنگاری (HTTPS)، فیلتر دسترسی (VPN/403) و پخش بار (Load Balancer)، طوفان مهار و وضعیت <b>۲۰۰ OK</b> برقرار می‌شود.',
-      runwayStartX: null,
+      runwayStartX: 4420,
       runwaySummary: 'نتیجه: با رمزنگاری، کنترل دسترسی و پخش بار سرور از ۵۰۳ آزاد شد و پاسخ ۲۰۰ OK داد.',
-      spawn: { x: 1620, y: 590 },
-      goal: { x: 1745, y: 584, w: 78, h: 76, label: '۲۰۰ OK', portLabel: 'SERVER CORE', isServerCore: true, requiresNodes: 3 },
+      spawn: { x: 85, y: 590 },
+      goal: { x: 4880, y: 584, w: 78, h: 76, label: '۲۰۰ OK', portLabel: 'SERVER CORE', isServerCore: true, requiresNodes: 3 },
       hasVpn: true,
       hasProto: false,
       followerCount: 3,
       requireOneFollower: false,
       hasLeak: true,
       platforms: [
-        // West Wing (140 .. 1480)
-        { x: 140, y: 660, w: 1340, h: 240, type: 'solid' },
-        { x: 1080, y: 572, w: 155, h: 16, type: 'oneway' },
-        { x: 960, y: 485, w: 215, h: 20, type: 'solid' },
-        { x: 390, y: 565, w: 155, h: 16, type: 'oneway' },
-        { x: 170, y: 480, w: 220, h: 22, type: 'solid' },
+        // Long Quiet Entry + Sector 1: HTTPS & Traffic Filter (0 .. 2240)
+        { x: 0, y: 660, w: 2240, h: 240, type: 'solid' },
+        { x: 640, y: 572, w: 170, h: 16, type: 'oneway' },
+        { x: 850, y: 485, w: 260, h: 22, type: 'solid' },
+        { x: 1650, y: 572, w: 150, h: 16, type: 'oneway' },
+        { x: 1790, y: 486, w: 220, h: 22, type: 'solid' },
 
-        // Center Server Hub (1480 .. 2080)
-        { x: 1480, y: 660, w: 600, h: 240, type: 'solid' },
+        // Sector 2: Spacious Upper VIP Access Deck (2285 .. 3345)
+        { x: 2285, y: 420, w: 1060, h: 24, type: 'solid' },
+        { x: 2460, y: 335, w: 185, h: 16, type: 'oneway' },
 
-        // Upper VIP Defense Deck (1280 .. 2300)
-        { x: 1380, y: 420, w: 860, h: 22, type: 'solid' },
-        { x: 1580, y: 335, w: 185, h: 16, type: 'oneway' },
-
-        // East Wing Load Balancer (2080 .. 3460)
-        { x: 2080, y: 660, w: 320, h: 240, type: 'solid' },
-        { x: 2430, y: 652, w: 135, h: 20, type: 'crumble' },
-        { x: 2610, y: 660, w: 850, h: 240, type: 'solid' },
-        { x: 2820, y: 560, w: 190, h: 16, type: 'oneway' }
+        // Sector 3: East Load Balancer + Crumble Bridge + Victory Runway (3120 .. 5050)
+        { x: 3120, y: 660, w: 460, h: 240, type: 'solid' },
+        { x: 3622, y: 652, w: 136, h: 20, type: 'crumble' },
+        { x: 3800, y: 660, w: 1250, h: 240, type: 'solid' },
+        { x: 3985, y: 560, w: 185, h: 16, type: 'oneway' }
       ],
       pits404: [
-        { x: 2400, y: 655, w: 210 }
+        { x: 3580, y: 655, w: 220 }
       ],
       elevators: [
-        { x: 1255, y: 635, w: 116, h: 18, startX: 1255, startY: 635, endY: 424, speed: 115 }
+        { x: 2140, y: 635, w: 120, h: 18, startX: 2140, startY: 635, endY: 424, speed: 115 }
       ],
       gates: [
-        { id: 'l6_https', kind: 'httpsValid', x: 1035, y: 409, w: 54, h: 76, label: '۴۴۳', sub: 'HTTPS امن • پیش از شنودگر' },
-        { id: 'l6_403', kind: 'gate403', x: 1830, y: 200, w: 34, h: 220, label: '۴۰۳', sub: '۴۰۳ • ورود مدیر با VPN' }
+        { id: 'l6_https', kind: 'httpsValid', x: 950, y: 407, w: 56, h: 78, label: '۴۴۳', sub: 'HTTPS امن • پیش از شنودگر' },
+        { id: 'l6_403', kind: 'gate403', x: 2740, y: 200, w: 34, h: 220, label: '۴۰۳', sub: '۴۰۳ • ورود مدیر با VPN' }
       ],
       sniffers: [
-        { id: 'l6_s1', x: 820, y: 660, minX: 660, maxX: 980, speed: 74, range: 140, dir: 1 }
+        { id: 'l6_s1', x: 1180, y: 660, minX: 980, maxX: 1380, speed: 74, range: 140, dir: 1 }
       ],
       ddosNodes: [
-        { id: 'node_west', x: 255, y: 422, label: 'سپر ۱: پالایش ترافیک جعلی' },
-        { id: 'node_sky', x: 2110, y: 362, label: 'سپر ۲: کنترل دسترسی' },
-        { id: 'node_east', x: 3260, y: 602, label: 'سپر ۳: پخش‌کنندهٔ بار' }
+        { id: 'node_west', x: 1895, y: 428, label: 'سپر ۱: پالایش ترافیک جعلی', shortName: 'پالایش' },
+        { id: 'node_sky', x: 3200, y: 362, label: 'سپر ۲: کنترل دسترسی', shortName: 'دسترسی ۴۰۳' },
+        { id: 'node_east', x: 4330, y: 602, label: 'سپر ۳: پخش‌کنندهٔ بار', shortName: 'پخش بار' }
       ],
       ddosSpawners: [
-        { id: 'dd1', kind: 'rain', x: 565, yTop: 210, yBot: 660, w: 54, period: 2.3, warnDur: 0.78, fireDur: 0.55, phase: 0.0 },
-        { id: 'dd2', kind: 'rain', x: 1960, yTop: 150, yBot: 420, w: 50, period: 2.3, warnDur: 0.78, fireDur: 0.55, phase: 0.8 },
-        { id: 'dd3', kind: 'sweep', y: 618, minX: 2740, maxX: 3090, period: 2.4, warnDur: 0.78, fireDur: 0.68, phase: 0.4 }
+        { id: 'dd1', kind: 'rain', x: 1490, yTop: 220, yBot: 660, w: 58, period: 2.4, warnDur: 0.82, fireDur: 0.55, phase: 0.0 },
+        { id: 'dd2', kind: 'rain', x: 2940, yTop: 140, yBot: 420, w: 56, period: 2.4, warnDur: 0.82, fireDur: 0.55, phase: 0.8 },
+        { id: 'dd3', kind: 'sweep', y: 618, minX: 3930, maxX: 4210, period: 2.5, warnDur: 0.82, fireDur: 0.65, phase: 0.4 }
       ],
       dataBits: [
-        { x: 335, y: 440 },
-        { x: 1672, y: 295 },
-        { x: 2500, y: 585 },
-        { x: 2915, y: 520 },
-        { x: 1470, y: 378 }
+        { x: 980, y: 440 },
+        { x: 1725, y: 530 },
+        { x: 2552, y: 295 },
+        { x: 3090, y: 376 },
+        { x: 3690, y: 585 }
       ],
       checkpoints: [
-        { id: 'l6_cp_center', x: 1530, y: 660 },
-        { id: 'l6_cp_east', x: 2330, y: 660 }
+        { id: 'l6_cp_mid', x: 2050, y: 660 },
+        { id: 'l6_cp_east', x: 3380, y: 660 }
       ],
       signs: [
-        { x: 1580, y: 660, text: 'هر ۳ سپر چپ، بالا و راست را روشن کن ← ۲۰۰ OK', color: P.orange },
-        { x: 1120, y: 660, text: 'اول بالای سکو قفل HTTPS (۴۴۳) را بگیر!', color: P.emerald },
-        { x: 1505, y: 420, text: 'با لباس VPN (V) از درِ ۴۰۳ عبور کن', color: P.violet },
-        { x: 2690, y: 660, text: 'آخر مسیر: سپر توزیع بار (Load Balancer)', color: P.pink }
+        { x: 310, y: 660, text: 'دژ ۵۰۳: ۳ سپر پالایش، دسترسی و پخش بار را روشن کن ← ۲۰۰ OK', color: P.orange },
+        { x: 960, y: 660, text: 'اول بالای سکو قفل HTTPS (۴۴۳) را بگیر تا شنودگر بی‌اثر شود', color: P.emerald },
+        { x: 2450, y: 420, text: 'با لباس VPN (V) از درِ ۴۰۳ عبور کن', color: P.violet },
+        { x: 3890, y: 660, text: 'آخر مسیر: سپر توزیع بار (Load Balancer)', color: P.pink }
       ]
     }
   ];
+
+  // Give Legs 1..5 a longer smooth opening runway (+380px) before the first obstacle
+  function extendOpeningRunway(lvl, dx) {
+    lvl.width += dx;
+    if (typeof lvl.runwayStartX === 'number') lvl.runwayStartX += dx;
+    if (lvl.goal) lvl.goal.x += dx;
+    if (lvl.expressLane) {
+      lvl.expressLane.x += dx;
+      lvl.expressLane.triggerX += dx;
+    }
+    (lvl.platforms || []).forEach((pl, i) => {
+      if (i === 0 && pl.x === 0) pl.w += dx;
+      else pl.x += dx;
+    });
+    (lvl.pits404 || []).forEach((p) => { p.x += dx; });
+    (lvl.elevators || []).forEach((el) => { el.x += dx; el.startX += dx; });
+    (lvl.portals301 || []).forEach((pt) => { pt.x += dx; pt.targetX += dx; });
+    (lvl.routerSwitches || []).forEach((sw) => { sw.x += dx; });
+    (lvl.gates || []).forEach((g) => { g.x += dx; });
+    (lvl.sniffers || []).forEach((s) => { s.x += dx; s.minX += dx; s.maxX += dx; });
+    (lvl.dataBits || []).forEach((b) => { b.x += dx; });
+    (lvl.checkpoints || []).forEach((cp) => { cp.x += dx; });
+    (lvl.signs || []).forEach((sg) => { sg.x += dx; });
+    (lvl.tcpStations || []).forEach((st) => { st.x += dx; });
+    (lvl.zappers || []).forEach((z) => { z.x += dx; });
+    if (lvl.timedRun) {
+      lvl.timedRun.sensorX += dx;
+      lvl.timedRun.gateX += dx;
+      lvl.timedRun.resetPadX += dx;
+      lvl.timedRun.returnX += dx;
+    }
+    (lvl.slowZones || []).forEach((z) => { z.x += dx; });
+    (lvl.pingZones || []).forEach((pz) => { pz.x += dx; });
+    (lvl.lagDrones || []).forEach((d) => { d.x += dx; d.minX += dx; d.maxX += dx; });
+    (lvl.latencySwitches || []).forEach((sw) => { sw.x += dx; sw.bridgeX += dx; });
+  }
+
+  for (let i = 0; i < 5; i++) extendOpeningRunway(LEVELS[i], 380);
 
   global.PacketLevels = LEVELS;
 })(window);
