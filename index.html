@@ -159,6 +159,13 @@
             </div>
           </div>
 
+          <div class="title-music-row" title="تنظیم میزان صدای آهنگ پس‌زمینه">
+            <span class="music-ico">♫</span>
+            <span>صدای آهنگ</span>
+            <input type="range" id="title-music-slider" min="0" max="100" step="1" value="45" aria-label="صدای آهنگ پس‌زمینه" />
+            <span id="title-music-val" class="ltr">45%</span>
+          </div>
+
           <div class="menu-footer-row">
             <span id="title-best-badge">مأموریت آمادهٔ شروع</span>
             <button class="minimal-link-btn" id="btn-toggle-touch">لمسی: خودکار</button>
@@ -228,15 +235,23 @@
 
       <!-- PAUSE OVERLAY -->
       <div class="overlay-screen hidden" id="screen-pause">
-        <div class="panel-card" style="max-width: 440px;">
+        <div class="panel-card" style="max-width: 470px;">
           <img src="assets/logo.jpg" alt="PacketQuest" class="pause-logo-img" />
-          <h2 style="margin: 0 0 8px; color: var(--amber);">توقف موقت</h2>
-          <p class="subtitle">مرسوله در صف بافر منتظر ادامه است.</p>
+          <h2 style="margin: 0 0 6px; color: var(--amber);">توقف موقت</h2>
+          <p class="subtitle" style="margin-bottom: 8px;">مرسوله در صف بافر منتظر ادامه است.</p>
           <div class="pause-volume-box" id="hud-music-ctrl">
             <span class="music-ico">♫</span>
             <span>صدای آهنگ پس‌زمینه:</span>
             <input type="range" id="music-volume-slider" min="0" max="100" step="1" value="45" aria-label="صدای آهنگ پس‌زمینه" />
             <span id="music-volume-val" class="ltr">45%</span>
+          </div>
+          <div class="pause-controls-strip">
+            <span><kbd class="ltr">← →</kbd> حرکت</span>
+            <span><kbd class="ltr">Space</kbd> پرش</span>
+            <span><kbd class="ltr">Shift</kbd> جهش</span>
+            <span><kbd class="ltr">V</kbd> تونل VPN</span>
+            <span><kbd class="ltr">T</kbd> TCP/UDP</span>
+            <span><kbd class="ltr">I</kbd> راهنمای ۵s</span>
           </div>
           <div class="btn-row">
             <button class="btn-primary" id="btn-resume">ادامه بازی</button>
@@ -270,7 +285,7 @@
             <div class="score-box"><div class="score-label">امتیاز کل</div><div class="score-val ltr" id="sum-score">0</div></div>
             <div class="score-box"><div class="score-label">بیت طلایی</div><div class="score-val ltr" id="sum-bits">0/0</div></div>
             <div class="score-box"><div class="score-label">بونوس زمان/حریم</div><div class="score-val ltr" id="sum-bonus">+0</div></div>
-            <div class="score-box"><div class="score-label">زمان عبور</div><div class="score-val ltr" id="sum-time">00:00</div></div>
+            <div class="score-box"><div class="score-label">زمان عبور</div><div class="score-val ltr" id="sum-time">00:00</div><div class="score-sub" id="sum-time-grade"></div></div>
           </div>
           <div class="learn-card" id="summary-learn-card">
             <div class="learn-card-header">

@@ -21,6 +21,7 @@
       shortTitle: 'HTTP و HTTPS',
       topic: 'مقایسهٔ ارسال باز و رمزنگاری',
       stampLabel: 'HTTPS ✓',
+      parTime: 15,
       iconKey: 'lockClosed',
       zone: 'http',
       mapColor: P.orange,
@@ -60,7 +61,7 @@
         { x: 2530, y: 655, w: 110 }
       ],
       gates: [
-        { id: 'l1_https', kind: 'httpsValid', x: 1245, y: 322, w: 56, h: 78, label: '۴۴۳', sub: 'HTTPS (443) • رمزنگاری معتبر' },
+        { id: 'l1_https', kind: 'httpsValid', x: 1245, y: 322, w: 56, h: 78, label: 'HTTPS 443', sub: 'HTTPS (443) • رمزنگاری معتبر' },
         { id: 'l1_fake', kind: 'httpsFake', x: 1135, y: 584, w: 56, h: 76, label: 'HTTP 80', sub: 'HTTP (80) • بدون رمز (ناامن)' }
       ],
       sniffers: [
@@ -95,6 +96,7 @@
       shortTitle: 'DNS و ریدایرکت ۳۰۱',
       topic: 'ترجمه نام به IP و نشانی جدید',
       stampLabel: 'ROUTE ✓',
+      parTime: 25,
       iconKey: 'compass',
       zone: 'dns',
       mapColor: P.violet,
@@ -171,6 +173,7 @@
       shortTitle: 'VPN و لباس عربی',
       topic: 'تغییر IP ظاهری و افت سرعت',
       stampLabel: 'VPN ✓',
+      parTime: 30,
       iconKey: 'shield',
       zone: 'vpn',
       mapColor: P.amber,
@@ -242,6 +245,7 @@
       shortTitle: 'TCP و UDP',
       topic: 'بازارسال مطمئن در برابر سرعت',
       stampLabel: 'TCP/UDP ✓',
+      parTime: 22,
       iconKey: 'packet',
       zone: 'loss',
       mapColor: P.rose,
@@ -325,6 +329,7 @@
       shortTitle: 'سرعت و پینگ',
       topic: 'پهنای باند در برابر تأخیر پینگ',
       stampLabel: 'PING ✓',
+      parTime: 17,
       iconKey: 'gauge',
       zone: 'ping',
       mapColor: P.indigo,
@@ -401,6 +406,7 @@
       shortTitle: 'دژ سرور ۵۰۳',
       topic: '۳ سپر مهار طوفان DDoS',
       stampLabel: '200 OK ✓',
+      parTime: 25,
       iconKey: 'server',
       zone: 'ddos',
       mapColor: P.pink,
@@ -442,7 +448,7 @@
         { x: 2140, y: 635, w: 120, h: 18, startX: 2140, startY: 635, endY: 424, speed: 115 }
       ],
       gates: [
-        { id: 'l6_https', kind: 'httpsValid', x: 950, y: 407, w: 56, h: 78, label: '۴۴۳', sub: 'HTTPS امن • پیش از شنودگر' },
+        { id: 'l6_https', kind: 'httpsValid', x: 950, y: 407, w: 56, h: 78, label: 'HTTPS 443', sub: 'HTTPS امن • پیش از شنودگر' },
         { id: 'l6_403', kind: 'gate403', x: 2740, y: 200, w: 34, h: 220, label: '۴۰۳', sub: '۴۰۳ • ورود مدیر با VPN' }
       ],
       sniffers: [

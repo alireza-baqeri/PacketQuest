@@ -282,6 +282,182 @@
     }
   }
 
+  /**
+   * Cute glowing arcade cap for Leg 2 DNS / Routing switches.
+   */
+  function drawRouterButtonCap(gfx, id, active) {
+    gfx.clear();
+    const isDns = id === 'sw_dns1';
+    const col = active ? 0x10b981 : (isDns ? 0xfbbf24 : 0xc084fc);
+    const hi = active ? 0xa7f3d0 : 0xfef3c7;
+
+    // Chunky glossy dome cap (bottom sits at y = 0 inside domeContainer)
+    gfx.fillStyle(col, 1);
+    gfx.fillRoundedRect(-17, -13, 34, 13, 6);
+    gfx.lineStyle(2, hi, 0.95);
+    gfx.strokeRoundedRect(-17, -13, 34, 13, 6);
+
+    // Specular shine highlight strip
+    gfx.fillStyle(hi, 0.55);
+    gfx.fillRoundedRect(-12, -11, 14, 3, 1.5);
+
+    if (active) {
+      // Crisp active checkmark bars
+      gfx.lineStyle(2.4, 0x052e16, 0.95);
+      gfx.lineBetween(-5, -6, -1, -3);
+      gfx.lineBetween(-1, -3, 6, -9);
+    } else if (isDns) {
+      // Mini DNS linked nodes emblem
+      gfx.lineStyle(1.5, 0x1e1b2e, 0.9);
+      gfx.lineBetween(-7, -6.5, 0, -6.5);
+      gfx.lineBetween(0, -6.5, 7, -6.5);
+      gfx.fillStyle(0x1e1b2e, 0.95);
+      gfx.fillCircle(-7, -6.5, 2.1);
+      gfx.fillCircle(0, -6.5, 2.3);
+      gfx.fillCircle(7, -6.5, 2.1);
+    } else {
+      // Routing directional chevrons (>>)
+      gfx.lineStyle(2.2, 0x1e1b2e, 0.95);
+      gfx.lineBetween(-6, -9.5, -2, -6.5);
+      gfx.lineBetween(-2, -6.5, -6, -3.5);
+      gfx.lineBetween(1, -9.5, 5, -6.5);
+      gfx.lineBetween(5, -6.5, 1, -3.5);
+    }
+  }
+
+  /**
+   * Comical arcade smash-dome button for Leg 4 timed UDP gate.
+   */
+  function drawTimedSmashButton(gfx, pressed) {
+    gfx.clear();
+    // Base slate plate flush with platform top (y = 0)
+    gfx.fillStyle(0x1e293b, 1);
+    gfx.fillRoundedRect(-28, -9, 56, 9, 4);
+    gfx.lineStyle(1.8, 0x94a3b8, 0.9);
+    gfx.strokeRoundedRect(-28, -9, 56, 9, 4);
+    // Caution amber stripes on base bezel
+    gfx.fillStyle(0xfbbf24, 0.9);
+    for (let sx = -20; sx <= 14; sx += 11) {
+      gfx.fillRect(sx, -6, 6, 3);
+    }
+    // Zig-zag spring plunger neck
+    gfx.lineStyle(2.2, 0xe2e8f0, 0.9);
+    const springH = pressed ? -11 : -16;
+    gfx.lineBetween(-10, -9, 10, (springH - 9) * 0.5);
+    gfx.lineBetween(10, (springH - 9) * 0.5, -10, springH);
+
+    // Big glossy dome mushroom cap
+    const col = pressed ? 0x10b981 : 0xf43f5e;
+    const hi = pressed ? 0xa7f3d0 : 0xfef3c7;
+    const capY = pressed ? -13 : -21;
+    const capH = pressed ? 10 : 18;
+    gfx.fillStyle(col, 1);
+    gfx.fillEllipse(0, capY, 46, capH);
+    gfx.lineStyle(2.2, hi, 0.95);
+    gfx.strokeEllipse(0, capY, 46, capH);
+    // Cute shine bubble
+    gfx.fillStyle(0xffffff, 0.52);
+    gfx.fillEllipse(-9, capY - capH * 0.2, 13, Math.max(3, capH * 0.24));
+    // Speed bolt / timer tick mark on cap
+    gfx.fillStyle(pressed ? 0x052e16 : 0xfef3c7, 0.95);
+    gfx.fillTriangle(1, capY - capH * 0.3, -4, capY + 1, 1, capY + 1);
+    gfx.fillTriangle(-1, capY + capH * 0.3, 4, capY - 1, -1, capY - 1);
+  }
+
+  /**
+   * Cute spring launch pad for Leg 4 retry teleport.
+   */
+  function drawRetryLaunchPad(gfx) {
+    gfx.clear();
+    gfx.fillStyle(0x1e293b, 1);
+    gfx.fillRoundedRect(-23, -7, 46, 7, 3);
+    gfx.lineStyle(2, 0xfbbf24, 0.9);
+    gfx.lineBetween(-12, -7, 0, -13);
+    gfx.lineBetween(0, -13, 12, -7);
+    gfx.fillStyle(0xf97316, 1);
+    gfx.fillRoundedRect(-21, -18, 42, 7, 3.5);
+    gfx.lineStyle(1.6, 0xfef3c7, 0.95);
+    gfx.strokeRoundedRect(-21, -18, 42, 7, 3.5);
+  }
+
+  /**
+   * Three distinct cyber-defense hardware modules for Leg 6 DDoS mitigation.
+   */
+  function drawDdosShieldModule(gfx, id, active) {
+    gfx.clear();
+    const isWaf = id === 'node_west';
+    const isAcl = id === 'node_sky';
+    const mainCol = active ? 0x10b981 : (isWaf ? 0xf97316 : isAcl ? 0xa855f7 : 0xf43f5e);
+    const hiCol = active ? 0xa7f3d0 : 0xfef3c7;
+
+    // Outer hexagonal holo-chassis
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 3) * i - Math.PI / 6;
+      pts.push({ x: Math.cos(ang) * 26, y: Math.sin(ang) * 26 });
+    }
+    gfx.fillStyle(0x161026, 0.94);
+    gfx.fillPoints(pts, true);
+    gfx.lineStyle(2.6, mainCol, 0.98);
+    gfx.strokePoints(pts, true);
+
+    if (isWaf) {
+      // WAF Traffic Filter Sieve: incoming threat dots blocked on top, clean diamond output below
+      gfx.lineStyle(2, hiCol, 0.92);
+      gfx.lineBetween(-15, -6, 15, -6);
+      gfx.lineBetween(-11, 2, 11, 2);
+      gfx.lineBetween(-7, 10, 7, 10);
+      gfx.lineStyle(1.4, mainCol, 0.75);
+      gfx.lineBetween(-10, -11, -10, 12);
+      gfx.lineBetween(0, -11, 0, 12);
+      gfx.lineBetween(10, -11, 10, 12);
+      // Incoming noisy dots vs filtered clean emerald jewel below
+      gfx.fillStyle(active ? 0x34d399 : 0xf43f5e, 0.95);
+      gfx.fillCircle(-8, -13, 2.5);
+      gfx.fillCircle(7, -14, 2.5);
+      gfx.fillStyle(active ? 0x34d399 : 0xfbbf24, 1);
+      gfx.fillCircle(0, 15, 3);
+    } else if (isAcl) {
+      // ACL Biometric Shield + Keyhole Lock
+      const sh = [
+        { x: -14, y: -14 },
+        { x: 14, y: -14 },
+        { x: 15, y: 1 },
+        { x: 0, y: 16 },
+        { x: -15, y: 1 }
+      ];
+      gfx.fillStyle(mainCol, active ? 0.34 : 0.22);
+      gfx.fillPoints(sh, true);
+      gfx.lineStyle(2.2, hiCol, 0.95);
+      gfx.strokePoints(sh, true);
+      // Keyhole iris
+      gfx.fillStyle(hiCol, 1);
+      gfx.fillCircle(0, -3, 4.2);
+      gfx.fillTriangle(0, -1, -3.2, 8, 3.2, 8);
+      if (active) {
+        gfx.lineStyle(1.8, 0x34d399, 0.95);
+        gfx.strokeCircle(0, 0, 18);
+      }
+    } else {
+      // Load Balancer 3-Way Server Hub
+      const targets = [{ x: -13, y: -12 }, { x: 0, y: -15 }, { x: 13, y: -12 }];
+      targets.forEach((t, idx) => {
+        const branchActive = active || idx === 1;
+        gfx.lineStyle(2.2, branchActive ? (active ? 0x34d399 : 0xf43f5e) : 0x475569, 0.95);
+        gfx.lineBetween(0, 10, t.x, t.y + 4);
+        gfx.fillStyle(branchActive ? (active ? 0x10b981 : 0xf43f5e) : 0x334155, 1);
+        gfx.fillRoundedRect(t.x - 5, t.y - 4, 10, 8, 2.5);
+        gfx.lineStyle(1.2, hiCol, active ? 0.9 : 0.45);
+        gfx.strokeRoundedRect(t.x - 5, t.y - 4, 10, 8, 2.5);
+      });
+      // Central distributor hub
+      gfx.fillStyle(hiCol, 1);
+      gfx.fillCircle(0, 11, 5.2);
+      gfx.fillStyle(mainCol, 1);
+      gfx.fillCircle(0, 11, 2.6);
+    }
+  }
+
   /* =====================================================================
      BLURRED DEPTH-OF-FIELD WARM ATMOSPHERIC BACKDROP (ZERO CYAN!)
   ===================================================================== */
@@ -430,6 +606,9 @@
     if (activeMenu && activeMenu.courier) {
       activeMenu.courier.setTexture(activeMenu.courier.texture.key);
     }
+    if (activePlay && activePlay.playerVisual) {
+      activePlay.playerVisual.setTexture(activePlay.playerVisual.texture.key);
+    }
     if (activePlay && activePlay.player) {
       activePlay.player.setTexture(activePlay.player.texture.key);
     }
@@ -558,6 +737,8 @@
       this.vpnOn = false;
       this.freeVpnTimer = 0;
       this.freeVpnTainted = false;
+      this.freeVpnWarned = false;
+      this.freeVpnCountdownTxt = null;
       this.protoMode = 'tcp';
       this.leak = 0;
       this.respawnPos = { x: def.spawn.x, y: def.spawn.y };
@@ -580,6 +761,9 @@
       this.runwayShown = false;
       this.introTimer = 0;
       this.guideTimer = 0;
+      this.guideOnboardTimer = 3.8;
+      this.squashX = 1;
+      this.squashY = 1;
       this.guideItems = [];
 
       this.physics.world.setBounds(0, 0, def.width, def.height + 120);
@@ -688,11 +872,17 @@
       // Ensure latest chosen character outfit & head portrait is active
       global.PacketTextures.generateCourierTextures(this, Storage.data.selectedFace || 'default', true);
       // 3x Hi-Res Courier (144x192 @ 0.36 scale -> 51.8x69.1 visual, 26.6x42.5 steady hitbox)
-      this.player = this.physics.add.sprite(def.spawn.x, def.spawn.y, 'courier_suit_idle').setScale(0.36).setDepth(12);
+      this.player = this.physics.add.sprite(def.spawn.x, def.spawn.y, 'courier_suit_idle').setScale(0.36).setVisible(false).setDepth(12);
       this.player.body.setSize(74, 118);
       this.player.body.setOffset(35, 65);
       this.player.body.setMaxVelocity(700, 1150);
       this.player.body.setCollideWorldBounds(true);
+
+      // Feet-anchored visual sprite for smooth Squash & Stretch without affecting physics hitbox
+      this.playerVisual = this.add.sprite(def.spawn.x, def.spawn.y + 31.32, 'courier_suit_idle')
+        .setOrigin(0.5, 183 / 192)
+        .setScale(0.36)
+        .setDepth(12);
 
       this.physics.add.collider(this.player, this.solidGroup);
       this.physics.add.collider(
@@ -755,6 +945,7 @@
 
     showGuidesFor(sec = 5.0) {
       this.guideTimer = sec;
+      this.guideOnboardTimer = 0;
       for (const t of this.guideItems) {
         t.setVisible(true).setAlpha(1);
       }
@@ -1070,42 +1261,131 @@
 
     buildRouterSwitches() {
       for (const sw of (this.def.routerSwitches || [])) {
-        const gfx = this.add.graphics().setPosition(sw.x, sw.y + 7).setDepth(5);
-        drawRoundedBox(gfx, 38, 14, 0xfbbf24, 1, 0xfef3c7, 1, 7);
-        const shortName = sw.id === 'sw_dns1' ? 'DNS' : 'روت';
-        addCrispText(this, sw.x, sw.y - 13, shortName, {
-          fontSize: '10.5px',
-          fontStyle: 'bold',
-          color: '#fbbf24'
-        }).setOrigin(0.5).setDepth(6);
-        const lbl = addCrispText(this, sw.x, sw.y - 31, sw.label, {
+        const isDns = sw.id === 'sw_dns1';
+        const baseCol = isDns ? 0xfbbf24 : 0xc084fc;
+        // Sleek arcade switch pedestal flush with platform surface
+        const baseGfx = this.add.graphics().setPosition(sw.x, sw.y + 4).setDepth(5);
+        baseGfx.fillStyle(0x1e293b, 1);
+        baseGfx.fillRoundedRect(-23, 0, 46, 11, 5);
+        baseGfx.lineStyle(1.8, 0x64748b, 0.95);
+        baseGfx.strokeRoundedRect(-23, 0, 46, 11, 5);
+        baseGfx.fillStyle(0x94a3b8, 0.9);
+        baseGfx.fillCircle(-17, 5.5, 1.8);
+        baseGfx.fillCircle(17, 5.5, 1.8);
+        baseGfx.fillStyle(baseCol, 0.95);
+        baseGfx.fillCircle(0, 5.5, 2.2);
+
+        // Glowing spring dome cap (bottom-anchored at sw.y + 5 so press squashes cleanly down)
+        const domeGfx = this.add.graphics().setPosition(sw.x, sw.y + 5).setDepth(6);
+        drawRouterButtonCap(domeGfx, sw.id, false);
+        const idleTween = this.tweens.add({
+          targets: domeGfx,
+          scaleY: 1.09,
+          duration: 650,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        // Floating bobbing indicator jewel
+        const beacon = this.add.circle(sw.x, sw.y - 14, 3.6, baseCol, 0.95).setStrokeStyle(1.4, 0xfef3c7, 0.9).setDepth(6);
+        const beaconTween = this.tweens.add({
+          targets: beacon,
+          y: sw.y - 19,
+          duration: 720,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        const shortName = isDns ? 'DNS' : 'روت';
+        const shortBadge = addRoundedBadgeText(this, sw.x, sw.y - 31, shortName, isDns ? '#fbbf24' : '#e9d5ff', baseCol, '10.5px', 7);
+        const lbl = addCrispText(this, sw.x, sw.y - 52, sw.label, {
           fontSize: '11px',
           fontStyle: 'bold',
           color: '#fef3c7'
-        }).setOrigin(0.5).setDepth(6);
+        }).setOrigin(0.5).setDepth(7);
         this.registerGuide(lbl);
-        this.routerSwitches.push({ ...sw, gfx, activated: false });
+        this.routerSwitches.push({
+          ...sw,
+          gfx: domeGfx,
+          baseGfx,
+          beacon,
+          idleTween,
+          beaconTween,
+          shortTxt: shortBadge.txt,
+          activated: false
+        });
       }
     }
 
     buildPortals() {
       for (const pt of (this.def.portals301 || [])) {
-        const col = pt.color === '#a855f7' ? 0xa855f7 : 0xfbbf24;
-        const ring = this.add.circle(pt.x, pt.y + 30, 26, col, 0.24).setDepth(6);
-        ring.setStrokeStyle(3, col, 1);
-        this.tweens.add({ targets: ring, scale: 1.15, duration: 750, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        addCrispText(this, pt.x, pt.y - 10, '۳۰۱', {
-          fontSize: '11px',
+        const isViolet = pt.color === '#a855f7';
+        const col = isViolet ? 0xa855f7 : 0xfbbf24;
+        const subCol = isViolet ? 0xfbbf24 : 0x10b981;
+        const cx = pt.x;
+        const cy = pt.y + 28;
+
+        // Ground warp emitter pedestal
+        const padGfx = this.add.graphics().setPosition(cx, pt.y + 73).setDepth(5);
+        padGfx.fillStyle(0x1e293b, 0.95);
+        padGfx.fillRoundedRect(-27, -4, 54, 8, 4);
+        padGfx.lineStyle(1.8, col, 0.9);
+        padGfx.strokeRoundedRect(-27, -4, 54, 8, 4);
+        padGfx.fillStyle(col, 0.9);
+        padGfx.fillRoundedRect(-15, -6, 30, 3, 1.5);
+
+        // Soft glowing warp field
+        const ring = this.add.circle(cx, cy, 29, col, 0.22).setDepth(6);
+        ring.setStrokeStyle(2.6, col, 0.92);
+        this.tweens.add({ targets: ring, scale: 1.14, duration: 760, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        // Outer spinning orbital arcs + energy motes
+        const outerRing = this.add.graphics().setPosition(cx, cy).setDepth(6);
+        outerRing.lineStyle(2.4, col, 0.92);
+        for (let i = 0; i < 4; i++) {
+          const a0 = i * (Math.PI * 0.5) + 0.14;
+          outerRing.beginPath();
+          outerRing.arc(0, 0, 27, a0, a0 + 0.95, false);
+          outerRing.strokePath();
+          outerRing.fillStyle(0xfef3c7, 0.95);
+          outerRing.fillCircle(Math.cos(a0) * 27, Math.sin(a0) * 27, 2.3);
+        }
+        this.tweens.add({ targets: outerRing, angle: 360, duration: 2800, repeat: -1, ease: 'Linear' });
+
+        // Counter-rotating inner star-diamond vortex
+        const innerRing = this.add.graphics().setPosition(cx, cy).setDepth(7);
+        innerRing.lineStyle(2, subCol, 0.95);
+        innerRing.strokeRect(-14, -14, 28, 28);
+        innerRing.fillStyle(subCol, 0.18);
+        innerRing.fillCircle(0, 0, 12);
+        this.tweens.add({ targets: innerRing, angle: -360, duration: 1900, repeat: -1, ease: 'Linear' });
+
+        // Directional chevron showing warp elevation (up or down)
+        const dirChar = pt.id === 'p_up' ? '▲' : '▼';
+        const dirTxt = addCrispText(this, cx, cy, dirChar, {
+          fontSize: '15px',
           fontStyle: 'bold',
           color: '#fef3c7'
-        }).setOrigin(0.5).setDepth(7);
-        const lbl = addCrispText(this, pt.x, pt.y - 28, pt.label, {
+        }).setOrigin(0.5).setDepth(8);
+        this.tweens.add({
+          targets: dirTxt,
+          y: pt.id === 'p_up' ? cy - 5 : cy + 5,
+          duration: 580,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        addRoundedBadgeText(this, cx, pt.y - 14, pt.id === 'p_up' ? '301 ▲' : '301 ▼', '#fef3c7', col, '10.5px', 8);
+        const lbl = addCrispText(this, cx, pt.y - 38, pt.label, {
           fontSize: '11.5px',
           fontStyle: 'bold',
           color: '#fef3c7'
-        }).setOrigin(0.5).setDepth(7);
+        }).setOrigin(0.5).setDepth(8);
         this.registerGuide(lbl);
-        this.portals.push({ ...pt, ring });
+        this.portals.push({ ...pt, ring, outerRing, innerRing });
       }
     }
 
@@ -1143,20 +1423,34 @@
 
     buildDdosNodes() {
       for (const nd of (this.def.ddosNodes || [])) {
-        const ring = this.add.circle(nd.x, nd.y, 24, 0xf43f5e, 0.25).setStrokeStyle(3, 0xfbbf24).setDepth(6);
-        this.tweens.add({ targets: ring, scale: 1.12, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        addCrispText(this, nd.x, nd.y - 34, nd.shortName || 'سپر', {
-          fontSize: '10.5px',
-          fontStyle: 'bold',
-          color: '#fbbf24'
-        }).setOrigin(0.5).setDepth(7);
-        const lbl = addCrispText(this, nd.x, nd.y - 52, nd.label, {
+        const col = nd.id === 'node_west' ? 0xf97316 : nd.id === 'node_sky' ? 0xa855f7 : 0xf43f5e;
+        const ring = this.add.circle(nd.x, nd.y, 31, col, 0.14).setStrokeStyle(2, col, 0.65).setDepth(5);
+        this.tweens.add({ targets: ring, scale: 1.14, duration: 780, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        // Orbital 4-node telemetry scanner rotating around the defense core
+        const orbitGfx = this.add.graphics().setPosition(nd.x, nd.y).setDepth(6);
+        orbitGfx.lineStyle(1.4, col, 0.45);
+        orbitGfx.strokeCircle(0, 0, 31);
+        orbitGfx.fillStyle(0xfef3c7, 0.9);
+        for (let k = 0; k < 4; k++) {
+          const ang = k * (Math.PI * 0.5);
+          orbitGfx.fillCircle(Math.cos(ang) * 31, Math.sin(ang) * 31, 2.2);
+        }
+        this.tweens.add({ targets: orbitGfx, angle: 360, duration: 4200, repeat: -1, ease: 'Linear' });
+
+        // Custom thematic hardware module artwork (WAF sieve / ACL keyhole / Load Balancer)
+        const moduleGfx = this.add.graphics().setPosition(nd.x, nd.y).setDepth(7);
+        drawDdosShieldModule(moduleGfx, nd.id, false);
+        this.tweens.add({ targets: moduleGfx, scale: 1.07, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        const shortBadge = addRoundedBadgeText(this, nd.x, nd.y - 42, nd.shortName || 'سپر', '#fef3c7', col, '10.5px', 8);
+        const lbl = addCrispText(this, nd.x, nd.y - 66, nd.label, {
           fontSize: '11px',
           fontStyle: 'bold',
           color: '#fef3c7'
-        }).setOrigin(0.5).setDepth(7);
+        }).setOrigin(0.5).setDepth(8);
         this.registerGuide(lbl);
-        this.ddosNodes.push({ ...nd, ring, lbl, active: false });
+        this.ddosNodes.push({ ...nd, ring, orbitGfx, moduleGfx, shortBadge, lbl, active: false });
       }
     }
 
@@ -1170,8 +1464,31 @@
     buildTimedRun() {
       if (!this.def.timedRun) return;
       const tr = this.def.timedRun;
-      const sensorGfx = this.add.graphics().setPosition(tr.sensorX, tr.sensorY - 4).setDepth(5);
-      drawRoundedBox(sensorGfx, 44, 10, 0xfbbf24, 1, 0xfef3c7, 0.9, 5);
+      const sensorGfx = this.add.graphics().setPosition(tr.sensorX, tr.sensorY + 2).setDepth(6);
+      drawTimedSmashButton(sensorGfx, false);
+      const sensorTween = this.tweens.add({
+        targets: sensorGfx,
+        scaleY: 1.09,
+        scaleX: 1.03,
+        duration: 540,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+
+      const sensorTag = addCrispText(this, tr.sensorX, tr.sensorY - 34, '⏱️ بکوب روش!', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fda4af'
+      }).setOrigin(0.5).setDepth(7);
+      this.tweens.add({
+        targets: sensorTag,
+        y: tr.sensorY - 39,
+        duration: 620,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
 
       const gateGfx = this.add.graphics().setPosition(tr.gateX + 14, tr.gateY + tr.gateH * 0.5).setDepth(5);
       drawRealisticGate(gateGfx, 'timed', 28, tr.gateH, false);
@@ -1180,16 +1497,30 @@
       this.physics.add.existing(bodyRect, true);
       this.solidGroup.add(bodyRect);
 
-      const retryPad = this.add.graphics().setPosition(tr.resetPadX, tr.sensorY - 4).setVisible(false).setDepth(5);
-      drawRoundedBox(retryPad, 40, 10, 0xf97316, 1, 0xfef3c7, 0.9, 5);
-      const retryLbl = addCrispText(this, tr.resetPadX, tr.sensorY - 22, 'تلاش مجدد', {
+      const retryPad = this.add.graphics().setPosition(tr.resetPadX, tr.sensorY + 2).setVisible(false).setDepth(6);
+      drawRetryLaunchPad(retryPad);
+      const retryLbl = addCrispText(this, tr.resetPadX, tr.sensorY - 26, '↺ برگشت سریع', {
         fontSize: '10.5px',
         fontStyle: 'bold',
         color: '#fb923c'
       }).setOrigin(0.5).setVisible(false).setDepth(6);
 
       const timerGfx = this.add.graphics().setDepth(7);
-      this.timedState = { ...tr, gateRect: gateGfx, bodyRect, retryPad, retryLbl, timerGfx, active: false, open: false, remaining: 0, closedOnce: false };
+      this.timedState = {
+        ...tr,
+        sensorGfx,
+        sensorTween,
+        sensorTag,
+        gateRect: gateGfx,
+        bodyRect,
+        retryPad,
+        retryLbl,
+        timerGfx,
+        active: false,
+        open: false,
+        remaining: 0,
+        closedOnce: false
+      };
     }
 
     buildLatencySwitches() {
@@ -1332,6 +1663,7 @@
     failLeg(title, reason) {
       if (App.mode !== 'PLAY') return;
       App.mode = 'LOSE';
+      if (this.freeVpnCountdownTxt) { this.freeVpnCountdownTxt.destroy(); this.freeVpnCountdownTxt = null; }
       this.physics.pause();
       global.PacketAudio.playLose();
       document.getElementById('lose-title').textContent = title;
@@ -1342,6 +1674,7 @@
     winLeg() {
       if (App.mode !== 'PLAY') return;
       App.mode = 'WIN_ANIM';
+      if (this.freeVpnCountdownTxt) { this.freeVpnCountdownTxt.destroy(); this.freeVpnCountdownTxt = null; }
       this.physics.pause();
       global.PacketAudio.playStamp();
       global.PacketAudio.playWin();
@@ -1353,11 +1686,28 @@
       const baseStampScore = 100 * (this.legIdx + 1);
       const packetScore = aliveFollowers * 50;
       const bitsScore = bitsEarned * 35;
-      const timeBonus = Math.max(0, Math.round(220 - this.elapsed * 2.0));
+      const parTime = this.def.parTime || 25;
+      let timeBonus = 0;
+      let speedGrade = '';
+      let speedClass = 'good';
+      if (this.elapsed <= parTime) {
+        speedGrade = `زمان عالی! (هدف ${parTime}s)`;
+        speedClass = 'excellent';
+        timeBonus = 240 + Math.min(60, Math.round((parTime - this.elapsed) * 5));
+      } else if (this.elapsed <= parTime * 1.45) {
+        speedGrade = `زمان خوب (هدف ${parTime}s)`;
+        speedClass = 'good';
+        const ratio = (this.elapsed - parTime) / (parTime * 0.45);
+        timeBonus = Math.max(90, Math.round(240 - ratio * 150));
+      } else {
+        speedGrade = `آرام (هدف ${parTime}s)`;
+        speedClass = 'slow';
+        timeBonus = Math.max(0, Math.round(90 - (this.elapsed - parTime * 1.45) * 4));
+      }
       const privacyBonus = this.def.hasLeak ? Math.max(0, Math.round(100 - this.leak)) : 100;
       const total = baseStampScore + packetScore + bitsScore + timeBonus + privacyBonus;
 
-      const maxPossible = baseStampScore + (this.def.followerCount || 0) * 50 + bitsTotal * 35 + 320;
+      const maxPossible = baseStampScore + (this.def.followerCount || 0) * 50 + bitsTotal * 35 + 360;
       let stars = 1;
       if (total >= maxPossible * 0.78) stars = 3;
       else if (total >= maxPossible * 0.54) stars = 2;
@@ -1376,7 +1726,9 @@
         bonus: timeBonus + privacyBonus,
         stars,
         stamp: this.def.stampLabel,
-        timeStr: UI.formatTime(this.elapsed)
+        timeStr: `${this.elapsed.toFixed(1)}s`,
+        speedGrade,
+        speedClass
       };
 
       if (this.legIdx === 5) {
@@ -1407,11 +1759,15 @@
         for (const t of this.guideItems) t.setAlpha(alpha);
         if (this.guideTimer <= 0) this.hideGuides();
       }
+      if (this.guideOnboardTimer > 0) {
+        this.guideOnboardTimer = Math.max(0, this.guideOnboardTimer - dt);
+      }
       if (this.invulnTimer > 0) {
         this.invulnTimer -= dt;
-        this.player.setAlpha(Math.floor(this.elapsed * 20) % 2 === 0 ? 0.35 : 1);
+        const blinkAlpha = Math.floor(this.elapsed * 20) % 2 === 0 ? 0.35 : 1;
+        if (this.playerVisual) this.playerVisual.setAlpha(blinkAlpha);
       } else {
-        this.player.setAlpha(1);
+        if (this.playerVisual) this.playerVisual.setAlpha(1);
       }
       if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
       if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
@@ -1419,12 +1775,36 @@
 
       if (this.freeVpnTimer > 0) {
         this.freeVpnTimer -= dt;
+        const secLeft = Math.max(1, Math.ceil(this.freeVpnTimer));
+        if (!this.freeVpnCountdownTxt && !this.freeVpnTainted) {
+          this.freeVpnCountdownTxt = addCrispText(this, this.player.x, this.player.y - 46, '', {
+            fontSize: '11.5px',
+            fontStyle: 'bold',
+            color: '#fbbf24',
+            backgroundColor: '#1a0e24',
+            padding: { x: 7, y: 3 }
+          }).setOrigin(0.5).setDepth(26);
+        }
+        if (this.freeVpnCountdownTxt) {
+          this.freeVpnCountdownTxt
+            .setPosition(this.player.x, this.player.y - 52)
+            .setText(formatRtlText(`⚠ شنود VPN رایگان: ${toFaDigits(secLeft)} ثانیه`))
+            .setColor(this.freeVpnTimer <= 2.0 ? '#fda4af' : '#fbbf24');
+        }
+        if (this.freeVpnTimer <= 2.5 && !this.freeVpnWarned) {
+          this.freeVpnWarned = true;
+          this.addBubble('freevpn_mid', this.player.x, this.player.y - 26, 'VPN رایگان داره ترافیک و کوکی‌هات رو ضبط می‌کنه!', 'warn', 2.2, 3);
+        }
         if (this.freeVpnTimer <= 0 && !this.freeVpnTainted) {
           this.freeVpnTainted = true;
+          if (this.freeVpnCountdownTxt) {
+            this.freeVpnCountdownTxt.destroy();
+            this.freeVpnCountdownTxt = null;
+          }
           this.leak = Math.min(100, this.leak + (App.difficulty === 'hard' ? 58 : 48));
           this.cameras.main.shake(170, 0.01);
           global.PacketAudio.playAlert();
-          this.addBubble('freevpn', this.player.x, this.player.y - 44, 'ممنون از رمز کارتت! لو رفتی!', 'warn', 2.6, 5);
+          this.addBubble('freevpn', this.player.x, this.player.y - 44, 'ممنون از رمز کارتت! اطلاعاتت لو رفت!', 'warn', 2.8, 5);
         }
       }
 
@@ -1504,8 +1884,9 @@
         this.player.body.allowGravity = false;
         this.player.body.setVelocity(this.facing * dashSpeed, 0);
         if (Math.random() < 0.78) {
-          const ghost = this.add.sprite(this.player.x, this.player.y, this.player.texture.key)
-            .setScale(0.36).setFlipX(this.player.flipX).setAlpha(0.52).setTint(0xf97316).setDepth(11);
+          const vis = this.playerVisual || this.player;
+          const ghost = this.add.sprite(this.player.x, this.player.y, vis.texture.key)
+            .setScale(0.36).setFlipX(vis.flipX).setAlpha(0.52).setTint(0xf97316).setDepth(11);
           this.tweens.add({ targets: ghost, alpha: 0, duration: 190, ease: 'Sine.easeOut', onComplete: () => ghost.destroy() });
         }
       } else {
@@ -1531,8 +1912,10 @@
         this.player.body.setVelocityY(-735);
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
+        this.squashX = 0.84;
+        this.squashY = 1.18;
         global.PacketAudio.playJump();
-        this.emitter.emitParticleAt(this.player.x, this.player.y + 20, 7);
+        this.emitter.emitParticleAt(this.player.x, this.player.y + 24, 7);
       }
 
       if (jumpJustReleased && this.player.body.velocity.y < -220) {
@@ -1540,12 +1923,14 @@
       }
 
       if (!this.wasGrounded && grounded) {
+        this.squashX = 1.22;
+        this.squashY = 0.80;
         global.PacketAudio.playLand();
-        this.emitter.emitParticleAt(this.player.x, this.player.y + 21, 5);
+        this.emitter.emitParticleAt(this.player.x, this.player.y + 28, 8);
       }
       this.wasGrounded = grounded;
 
-      // Expressive 4-frame Courier Animation + Smooth Tilt Lean
+      // Expressive 4-frame Courier Animation + Smooth Tilt Lean + Feet-Anchored Squash & Stretch
       const walkFrames = ['walk0', 'walk1', 'walk2', 'walk3'];
       let pose = 'idle';
       let targetRot = 0;
@@ -1557,10 +1942,18 @@
         pose = walkFrames[Math.floor(this.walkTimer) % 4];
         targetRot = (this.dashTimer > 0 ? 0.09 : 0.045) * this.facing;
       }
-      this.player.rotation += (targetRot - this.player.rotation) * Math.min(1, dt * 16);
+      this.squashX += (1 - this.squashX) * Math.min(1, dt * 16);
+      this.squashY += (1 - this.squashY) * Math.min(1, dt * 16);
       const variant = this.freeVpnTimer > 0 ? 'crown' : this.vpnOn ? 'arab' : this.sealed ? 'https' : 'suit';
-      this.player.setTexture(`courier_${variant}_${pose}`);
-      this.player.setFlipX(this.facing < 0);
+      const texKey = `courier_${variant}_${pose}`;
+      this.player.setTexture(texKey);
+      if (this.playerVisual) {
+        this.playerVisual.rotation += (targetRot - this.playerVisual.rotation) * Math.min(1, dt * 16);
+        this.playerVisual.setTexture(texKey);
+        this.playerVisual.setFlipX(this.facing < 0);
+        this.playerVisual.setScale(0.36 * this.squashX, 0.36 * this.squashY);
+        this.playerVisual.setPosition(this.player.x, this.player.y + 31.32);
+      }
 
       // Clear per-frame input edge triggers AFTER reading them
       InputState.endFrame();
@@ -1602,6 +1995,12 @@
           b.sprite.destroy();
           global.PacketAudio.playBit();
           this.emitter.emitParticleAt(b.x, b.y, 14);
+          const ptsTxt = addCrispText(this, b.x, b.y - 8, '+۳۵', {
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: '#fbbf24'
+          }).setOrigin(0.5).setDepth(25);
+          this.tweens.add({ targets: ptsTxt, y: b.y - 36, alpha: 0, duration: 580, ease: 'Sine.easeOut', onComplete: () => ptsTxt.destroy() });
         }
       }
 
@@ -1621,7 +2020,15 @@
       for (const sw of this.routerSwitches) {
         if (!sw.activated && Phaser.Math.Distance.Between(this.player.x, this.player.y + 10, sw.x, sw.y) < 34) {
           sw.activated = true;
-          drawRoundedBox(sw.gfx, 38, 14, 0x10b981, 1, 0xa7f3d0, 1, 7);
+          if (sw.idleTween) sw.idleTween.stop();
+          if (sw.beaconTween) sw.beaconTween.stop();
+          drawRouterButtonCap(sw.gfx, sw.id, true);
+          this.tweens.add({ targets: sw.gfx, scaleY: 0.55, duration: 190, ease: 'Bounce.easeOut' });
+          if (sw.beacon) {
+            sw.beacon.setFillStyle(0x10b981, 1).setStrokeStyle(1.6, 0xa7f3d0, 1);
+            this.tweens.add({ targets: sw.beacon, y: sw.y - 12, scale: 1.2, duration: 180, ease: 'Back.easeOut' });
+          }
+          if (sw.shortTxt) sw.shortTxt.setColor('#34d399');
           global.PacketAudio.playLock();
           this.emitter.emitParticleAt(sw.x, sw.y, 16);
           this.addBubble('sw_' + sw.id, sw.x, sw.y - 25, 'مسیر ثبت و باز شد!', 'safe', 2.0, 4);
@@ -1653,6 +2060,7 @@
             this.portalCooldown = 0.7;
             global.PacketAudio.playPortal();
             this.cameras.main.flash(180, 168, 85, 247, false);
+            if (pt.outerRing) this.tweens.add({ targets: pt.outerRing, scale: 1.38, yoyo: true, duration: 200, ease: 'Back.easeOut' });
             this.player.setPosition(pt.targetX, pt.targetY);
             this.player.body.setVelocity(0, -120);
             this.emitter.emitParticleAt(pt.targetX, pt.targetY, 18);
@@ -1707,9 +2115,10 @@
               global.PacketAudio.playAlert();
               this.addBubble('mitm', gx, g.y - 12, 'در HTTP (۸۰) رمز بدون قفل می‌رود! شنود شد!', 'warn', 2.8, 5);
             } else if (g.kind === 'freeVpn') {
-              this.freeVpnTimer = 1.6;
+              this.freeVpnTimer = 5.0;
+              this.freeVpnWarned = false;
               global.PacketAudio.playVpn(true);
-              this.addBubble('crown', this.player.x, this.player.y - 44, 'VPN رایگان سریع! ...صبر کن!', 'vpn', 1.6, 5);
+              this.addBubble('crown', this.player.x, this.player.y - 44, 'VPN رایگان وصل شد! ولی خیلی مشکوکه... ۵ ثانیه!', 'vpn', 2.4, 5);
             }
           }
         }
@@ -1813,6 +2222,12 @@
             ts.closedOnce = true;
             ts.gateRect.setVisible(true);
             ts.bodyRect.body.enable = true;
+            if (ts.sensorGfx) {
+              drawTimedSmashButton(ts.sensorGfx, false);
+              ts.sensorGfx.setScale(1, 0.7);
+              this.tweens.add({ targets: ts.sensorGfx, scaleY: 1, scaleX: 1, duration: 240, ease: 'Bounce.easeOut' });
+            }
+            if (ts.sensorTag) ts.sensorTag.setText(formatRtlText('⏱️ بکوب روش!')).setColor('#fda4af');
             ts.retryPad.setVisible(true);
             if (ts.retryLbl) ts.retryLbl.setVisible(true);
             global.PacketAudio.playAlert();
@@ -1825,6 +2240,14 @@
           ts.remaining = ts.duration;
           ts.gateRect.setVisible(false);
           ts.bodyRect.body.enable = false;
+          if (ts.sensorTween) ts.sensorTween.stop();
+          if (ts.sensorGfx) {
+            drawTimedSmashButton(ts.sensorGfx, true);
+            ts.sensorGfx.setScale(1.12, 0.72);
+            this.tweens.add({ targets: ts.sensorGfx, scaleX: 1, scaleY: 1, duration: 160, ease: 'Back.easeOut' });
+          }
+          if (ts.sensorTag) ts.sensorTag.setText(formatRtlText('⚡ تق! بدو!')).setColor('#34d399');
+          this.emitter.emitParticleAt(ts.sensorX, ts.sensorY - 12, 18);
           global.PacketAudio.playSwitch();
           this.addBubble('tgo', ts.sensorX, ts.sensorY - 40, 'دروازه باز شد! سریع بدو!', 'safe', 1.6, 1.8);
         }
@@ -1984,7 +2407,35 @@
       for (const nd of this.ddosNodes) {
         if (!nd.active && Phaser.Math.Distance.Between(this.player.x, this.player.y, nd.x, nd.y) < 42) {
           nd.active = true;
-          nd.ring.setFillStyle(0x10b981, 0.35).setStrokeStyle(3, 0x10b981);
+          nd.ring.setFillStyle(0x10b981, 0.28).setStrokeStyle(2.6, 0x10b981, 0.95);
+          if (nd.moduleGfx) {
+            drawDdosShieldModule(nd.moduleGfx, nd.id, true);
+            this.tweens.add({ targets: nd.moduleGfx, scale: 1.24, yoyo: true, duration: 160, ease: 'Back.easeOut' });
+          }
+          if (nd.orbitGfx) {
+            nd.orbitGfx.clear();
+            nd.orbitGfx.lineStyle(1.8, 0x10b981, 0.72);
+            nd.orbitGfx.strokeCircle(0, 0, 31);
+            nd.orbitGfx.fillStyle(0xa7f3d0, 1);
+            for (let k = 0; k < 4; k++) {
+              const ang = k * (Math.PI * 0.5);
+              nd.orbitGfx.fillCircle(Math.cos(ang) * 31, Math.sin(ang) * 31, 2.4);
+            }
+          }
+          if (nd.shortBadge && nd.shortBadge.txt) {
+            nd.shortBadge.txt.setText(formatRtlText(`${nd.shortName || 'سپر'} ✓`)).setColor('#34d399');
+            if (nd.shortBadge.bg) {
+              const bw = Math.max(44, nd.shortBadge.txt.width + 10);
+              const bh = Math.max(24, nd.shortBadge.txt.height + 4);
+              const bx = nd.x;
+              const by = nd.y - 42;
+              nd.shortBadge.bg.clear();
+              nd.shortBadge.bg.fillStyle(0x091e17, 0.96);
+              nd.shortBadge.bg.fillRoundedRect(bx - bw * 0.5, by - bh * 0.5, bw, bh, 9);
+              nd.shortBadge.bg.lineStyle(1.8, 0x10b981, 0.95);
+              nd.shortBadge.bg.strokeRoundedRect(bx - bw * 0.5, by - bh * 0.5, bw, bh, 9);
+            }
+          }
           this.activatedNodes++;
           global.PacketAudio.playLock();
           this.emitter.emitParticleAt(nd.x, nd.y, 24);
@@ -2076,6 +2527,9 @@
         this.bubbles[i].ttl -= dt;
         if (this.bubbles[i].ttl <= 0) this.bubbles.splice(i, 1);
       }
+      if (this.playerVisual) {
+        this.playerVisual.setPosition(this.player.x, this.player.y + 31.32);
+      }
       UI.updateHud(this);
     }
   }
@@ -2110,6 +2564,8 @@
       btnMute: document.getElementById('btn-mute'),
       musicSlider: document.getElementById('music-volume-slider'),
       musicVal: document.getElementById('music-volume-val'),
+      titleMusicSlider: document.getElementById('title-music-slider'),
+      titleMusicVal: document.getElementById('title-music-val'),
       btnRestart: document.getElementById('btn-restart'),
       btnPause: document.getElementById('btn-pause'),
       btnGuide: document.getElementById('btn-guide-hint'),
@@ -2250,11 +2706,16 @@
       const muted = global.PacketAudio.muted;
       this.els.btnMute.innerHTML = muted ? `${SVG_ICONS.soundOff}<span>صدا: خاموش</span>` : `${SVG_ICONS.soundOn}<span>صدا: روشن</span>`;
       this.els.btnMute.classList.toggle('muted', muted);
+      const pct = Math.round(Storage.data.musicVolume * 100);
       if (this.els.musicSlider && this.els.musicVal) {
-        const pct = Math.round(Storage.data.musicVolume * 100);
         this.els.musicSlider.value = String(pct);
         this.els.musicVal.textContent = `${pct}%`;
         this.els.musicSlider.style.opacity = muted ? '0.45' : '1';
+      }
+      if (this.els.titleMusicSlider && this.els.titleMusicVal) {
+        this.els.titleMusicSlider.value = String(pct);
+        this.els.titleMusicVal.textContent = `${pct}%`;
+        this.els.titleMusicSlider.style.opacity = muted ? '0.45' : '1';
       }
       const hard = App.difficulty === 'hard';
       this.els.btnDiff.textContent = hard ? 'سختی: سخت' : 'سختی: عادی';
@@ -2364,6 +2825,11 @@
       document.getElementById('sum-bits').textContent = s.bits;
       document.getElementById('sum-bonus').textContent = `+${s.bonus}`;
       document.getElementById('sum-time').textContent = s.timeStr;
+      const gradeEl = document.getElementById('sum-time-grade');
+      if (gradeEl) {
+        gradeEl.textContent = s.speedGrade || '';
+        gradeEl.className = `score-sub ${s.speedClass || ''}`;
+      }
       document.getElementById('sum-stamp').textContent = s.stamp;
       document.getElementById('summary-learn-text').innerHTML = def.learnLines;
       document.getElementById('summary-learn-card').classList.remove('hidden');
@@ -2435,6 +2901,7 @@
       if (this.els.btnGuide) {
         const activeGuide = scene.guideTimer > 0;
         this.els.btnGuide.classList.toggle('active', activeGuide);
+        this.els.btnGuide.classList.toggle('onboarding-pulse', !activeGuide && scene.guideOnboardTimer > 0);
         this.els.btnGuide.firstElementChild.textContent = activeGuide
           ? `💡 راهنما (${toFaDigits(Math.ceil(scene.guideTimer))}s)`
           : '💡 راهنما';
@@ -2600,6 +3067,8 @@
 
       const videoEl = document.getElementById('victory-video-el');
       const canvasEl = document.getElementById('victory-canvas');
+      const hudEl = document.querySelector('.victory-video-hud');
+      if (hudEl) hudEl.classList.remove('phase-video');
       if (videoEl) {
         videoEl.classList.add('hidden');
         this.preloadVideo(videoEl);
@@ -2653,6 +3122,8 @@
       }
       this.phase = 'video';
       this.videoElapsed = 0;
+      const hudEl = document.querySelector('.victory-video-hud');
+      if (hudEl) hudEl.classList.add('phase-video');
       if (canvasEl) canvasEl.classList.add('hidden');
       videoEl.classList.remove('hidden');
       videoEl.currentTime = 0;
@@ -3217,8 +3688,9 @@
     e.currentTarget.blur();
   });
 
-  if (UI.els.musicSlider) {
-    UI.els.musicSlider.addEventListener('input', (e) => {
+  function bindMusicSlider(slider) {
+    if (!slider) return;
+    slider.addEventListener('input', (e) => {
       global.PacketAudio.unlock();
       const val = clamp((parseInt(e.target.value, 10) || 0) / 100, 0, 1);
       Storage.data.musicVolume = val;
@@ -3227,6 +3699,8 @@
       UI.updateTopButtons();
     });
   }
+  bindMusicSlider(UI.els.musicSlider);
+  bindMusicSlider(UI.els.titleMusicSlider);
 
   document.getElementById('btn-difficulty').addEventListener('click', (e) => {
     App.difficulty = App.difficulty === 'normal' ? 'hard' : 'normal';
